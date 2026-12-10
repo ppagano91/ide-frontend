@@ -1,0 +1,25 @@
+import { text, type MessageKey } from "../../i18n/messages.ts";
+
+export const PERMISSIONS = {
+  dataSourcesManage: "data_sources:manage",
+  dataResourcesDiscover: "data_resources:discover",
+  dataResourcesManage: "data_resources:manage",
+} as const;
+
+const labels: Record<string, MessageKey> = {
+  [PERMISSIONS.dataSourcesManage]: "permissionSources",
+  [PERMISSIONS.dataResourcesDiscover]: "permissionDiscover",
+  [PERMISSIONS.dataResourcesManage]: "permissionResources",
+};
+
+export function hasAnyPermission(
+  granted: readonly string[],
+  required: readonly string[],
+): boolean {
+  return required.some((permission) => granted.includes(permission));
+}
+
+export function permissionLabel(permission: string): string {
+  const key = labels[permission];
+  return key ? text(key) : permission;
+}
