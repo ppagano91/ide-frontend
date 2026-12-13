@@ -80,6 +80,9 @@ function installFetch(options: {
         permissions: options.permissions ?? ["data_sources:manage"],
       });
     }
+    if (url.includes("/authorized-schemas") && (init?.method === undefined || init.method === "GET")) {
+      return jsonResponse({ items: [] });
+    }
     if (url.includes("/api/v1/data-sources")) {
       if (!options.dataSource) {
         throw new Error(`unexpected ${url}`);

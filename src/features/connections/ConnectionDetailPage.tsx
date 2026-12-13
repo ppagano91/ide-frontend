@@ -14,6 +14,7 @@ import {
   type DataSource,
 } from "./api.ts";
 import { ConnectionForm, type ConnectionSubmission } from "./ConnectionForm.tsx";
+import { SchemaSection } from "./SchemaSection.tsx";
 import { credentialProblem, draftFromSource, updatePayload } from "./fields.ts";
 
 type Busy = "verify" | "status" | "save" | "credential" | "delete";
@@ -198,6 +199,8 @@ export function ConnectionDetailPage() {
               <time dateTime={source.updatedAt}>{formatTimestamp(source.updatedAt)}</time>
             </dd>
           </dl>
+
+          <SchemaSection source={source} />
 
           <section className="panel">
             <h2>{text("verifyConnection")}</h2>

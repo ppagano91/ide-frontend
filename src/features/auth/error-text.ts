@@ -25,6 +25,10 @@ const codes: Record<string, MessageKey> = {
   schema_not_found: "schemaNotFound",
   connectivity_failed: "connectivityFailed",
   validation_error: "validationError",
+  source_inactive: "sourceInactive",
+  source_not_found: "sourceNotFound",
+  object_not_found: "objectNotFound",
+  discovery_forbidden: "discoveryForbidden",
 };
 
 const fallback: Record<ApiErrorKind, MessageKey> = {

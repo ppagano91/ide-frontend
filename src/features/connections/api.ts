@@ -29,8 +29,8 @@ export type ConnectivityReport = {
   postgisAvailable: boolean;
 };
 
-export function dataSourcesPath(offset: number): string {
-  return `/api/v1/data-sources?limit=${CONNECTIONS_PAGE_SIZE}&offset=${offset}`;
+export function dataSourcesPath(offset: number, limit = CONNECTIONS_PAGE_SIZE): string {
+  return `/api/v1/data-sources?limit=${limit}&offset=${offset}`;
 }
 
 export function dataSourcePath(id: number): string {

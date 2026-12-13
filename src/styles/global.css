@@ -300,7 +300,8 @@ code {
   gap: 6px;
 }
 
-.field input {
+.field input,
+.field select {
   min-height: 40px;
   padding: 8px 10px;
   border: 1px solid var(--line);
