@@ -29,7 +29,24 @@ const codes: Record<string, MessageKey> = {
   source_not_found: "sourceNotFound",
   object_not_found: "objectNotFound",
   discovery_forbidden: "discoveryForbidden",
+  resource_conflict: "resourceConflict",
+  column_not_found: "columnNotFound",
+  primary_geometry_conflict: "primaryGeometryConflict",
+  geometry_not_spatial: "geometryNotSpatial",
+  column_not_editable: "columnNotEditable",
+  display_names_invalid: "displayNamesInvalid",
+  srid_not_found: "sridNotFound",
+  srid_unavailable: "sridUnavailable",
+  resource_inactive: "resourceInactiveError",
+  resource_not_valid: "resourceNotValid",
 };
+
+export function describeResourceError(error: ApiError): string {
+  if (error.code === "not_found") {
+    return text("resourceMissing");
+  }
+  return describeError(error);
+}
 
 const fallback: Record<ApiErrorKind, MessageKey> = {
   network: "networkError",
