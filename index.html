@@ -5,6 +5,22 @@
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>IDE</title>
+    <script>
+      (function () {
+        var choice = "system";
+        try {
+          var stored = localStorage.getItem("ide-theme");
+          if (stored === "light" || stored === "dark" || stored === "system") choice = stored;
+        } catch (error) {}
+        var dark = false;
+        try {
+          dark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+        } catch (error) {}
+        var theme = choice === "system" ? (dark ? "dark" : "light") : choice;
+        document.documentElement.dataset.theme = theme;
+        document.documentElement.dataset.themeChoice = choice;
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>

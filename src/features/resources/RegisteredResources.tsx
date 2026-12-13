@@ -1,6 +1,8 @@
+import { Eye, Plug, Power, RefreshCw } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { useLocation, useSearchParams } from "react-router";
 import { ConfirmDialog } from "../../components/ConfirmDialog.tsx";
+import { IconButton } from "../../components/IconButton.tsx";
 import { formatTimestamp, pageRange } from "../../i18n/format.ts";
 import { messages, text, type MessageKey } from "../../i18n/messages.ts";
 import { ApiError, asApiError, isAbortError } from "../../services/api/errors.ts";
@@ -127,17 +129,16 @@ function ResourceList() {
           <h2>{text("registeredSection")}</h2>
           <p>{text("registeredIntro")}</p>
         </div>
-        <button
-          type="button"
-          className="button secondary"
+        <IconButton
+          label={text("refresh")}
           onClick={() => {
             setLoading(true);
             setError(null);
             setReload((current) => current + 1);
           }}
         >
-          {text("refresh")}
-        </button>
+          <RefreshCw aria-hidden="true" size={18} />
+        </IconButton>
       </div>
       {canList && sources ? (
         <label className="field" htmlFor="registered-source">
@@ -212,9 +213,8 @@ function ResourceList() {
                       {status ? text(status) : resource.validationStatus}
                     </td>
                     <td>
-                      <button
-                        type="button"
-                        className="button secondary"
+                      <IconButton
+                        label={text("viewRegistered")}
                         onClick={() =>
                           setParams((current) => {
                             const next = new URLSearchParams(current);
@@ -224,8 +224,8 @@ function ResourceList() {
                           })
                         }
                       >
-                        {text("viewRegistered")}
-                      </button>
+                        <Eye aria-hidden="true" size={18} />
+                      </IconButton>
                     </td>
                   </tr>
                 );
@@ -490,28 +490,25 @@ function ResourceDetail({ resourceId }: { resourceId: number }) {
             </p>
           ) : null}
           <div className="actions">
-            <button type="button" className="button secondary" onClick={() => void verify()} disabled={pending}>
-              {text("verifyResource")}
-            </button>
-            <button
-              type="button"
-              className="button"
+            <IconButton label={text("verifyResource")} onClick={() => void verify()} disabled={pending}>
+              <Plug aria-hidden="true" size={18} />
+            </IconButton>
+            <IconButton
+              label={text("activateResource")}
               onClick={() => setConfirm("activate")}
               disabled={pending || resource.isActive}
             >
-              {text("activateResource")}
-            </button>
-            <button
-              type="button"
-              className="button secondary"
+              <Power aria-hidden="true" size={18} />
+            </IconButton>
+            <IconButton
+              label={text("deactivateResource")}
               onClick={() => setConfirm("deactivate")}
               disabled={pending || !resource.isActive}
             >
-              {text("deactivateResource")}
-            </button>
-            <button
-              type="button"
-              className="button secondary"
+              <Power aria-hidden="true" size={18} />
+            </IconButton>
+            <IconButton
+              label={text("refresh")}
               onClick={() => {
                 setLoading(true);
                 setResource(null);
@@ -519,8 +516,8 @@ function ResourceDetail({ resourceId }: { resourceId: number }) {
                 setReload((current) => current + 1);
               }}
             >
-              {text("refresh")}
-            </button>
+              <RefreshCw aria-hidden="true" size={18} />
+            </IconButton>
           </div>
           {confirm ? (
             <ConfirmDialog

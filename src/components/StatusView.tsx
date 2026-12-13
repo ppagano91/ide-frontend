@@ -1,3 +1,4 @@
+import { ThemeControl } from "./ThemeControl.tsx";
 import { text } from "../i18n/messages.ts";
 import { describeError } from "../features/auth/error-text.ts";
 import type { ApiError } from "../services/api/errors.ts";
@@ -12,13 +13,18 @@ export function StatusView({
   if (!error) {
     return (
       <main className="gate">
-        <p role="status">{text("checkingSession")}</p>
+        <div className="gate-stack">
+          <ThemeControl />
+          <p role="status">{text("checkingSession")}</p>
+        </div>
       </main>
     );
   }
   return (
     <main className="gate">
-      <section className="card">
+      <div className="gate-stack">
+        <ThemeControl />
+        <section className="card">
         <h1>{text("statusErrorTitle")}</h1>
         <p role="alert">{describeError(error)}</p>
         {onRetry ? (
@@ -26,7 +32,8 @@ export function StatusView({
             {text("retry")}
           </button>
         ) : null}
-      </section>
+        </section>
+      </div>
     </main>
   );
 }

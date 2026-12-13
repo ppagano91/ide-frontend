@@ -1,6 +1,8 @@
+import { Eye, Plus, RefreshCw } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { ConfirmDialog } from "../../components/ConfirmDialog.tsx";
+import { IconButton, IconLink } from "../../components/IconButton.tsx";
 import { pageRange } from "../../i18n/format.ts";
 import { text } from "../../i18n/messages.ts";
 import { ApiError, asApiError, isAbortError } from "../../services/api/errors.ts";
@@ -395,17 +397,16 @@ export function ResourcesPage() {
         <div>
           <p>{text("discoveryIntro")}</p>
         </div>
-        <button
-          type="button"
-          className="button secondary"
+        <IconButton
+          label={text("refresh")}
           onClick={() => {
             setSourcesLoading(true);
             setSourcesError(null);
             setSourceReload((current) => current + 1);
           }}
         >
-          {text("refresh")}
-        </button>
+          <RefreshCw aria-hidden="true" size={18} />
+        </IconButton>
       </div>
       {sourcesError ? (
         <p className="alert" role="alert">
@@ -471,17 +472,16 @@ export function ResourcesPage() {
                   ))}
                 </select>
               </label>
-              <button
-                type="button"
-                className="button secondary"
+              <IconButton
+                label={text("refresh")}
                 onClick={() => {
                   setSchemasLoading(true);
                   setSchemasError(null);
                   setSchemaReload((current) => current + 1);
                 }}
               >
-                {text("refresh")}
-              </button>
+                <RefreshCw aria-hidden="true" size={18} />
+              </IconButton>
             </div>
           ) : null}
           {!schemasLoading && schemas && schemas.total === 0 ? (
@@ -509,17 +509,16 @@ export function ResourcesPage() {
         <section className="panel">
           <div className="toolbar">
             <h2>{text("relationsTitle")}</h2>
-            <button
-              type="button"
-              className="button secondary"
+            <IconButton
+              label={text("refresh")}
               onClick={() => {
                 setRelationsLoading(true);
                 setRelationsError(null);
                 setRelationReload((current) => current + 1);
               }}
             >
-              {text("refresh")}
-            </button>
+              <RefreshCw aria-hidden="true" size={18} />
+            </IconButton>
           </div>
           {relationsError ? (
             <p className="alert" role="alert">
@@ -572,21 +571,22 @@ export function ResourcesPage() {
                             {registeredId !== null ? (
                               <>
                                 <span className="badge active">{text("alreadyRegistered")}</span>{" "}
-                                <Link to={registeredLink(params, registeredId)}>{text("viewRegistered")}</Link>
+                                <IconLink label={text("viewRegistered")} to={registeredLink(params, registeredId)}>
+                                  <Eye aria-hidden="true" size={18} />
+                                </IconLink>
                               </>
                             ) : registrationReady ? (
                               <>
                                 <span className="badge">{text("notRegistered")}</span>{" "}
-                                <button
-                                  type="button"
-                                  className="button secondary"
+                                <IconButton
+                                  label={text("registerResource")}
                                   onClick={() => {
                                     setRegisterError(null);
                                     setPendingObject(relation.objectName);
                                   }}
                                 >
-                                  {text("registerResource")}
-                                </button>
+                                  <Plus aria-hidden="true" size={18} />
+                                </IconButton>
                               </>
                             ) : (
                               text("registrationLoading")
@@ -594,9 +594,9 @@ export function ResourcesPage() {
                           </td>
                         ) : null}
                         <td>
-                          <button type="button" className="button secondary" onClick={() => chooseObject(relation.objectName)}>
-                            {text("inspectStructure")}
-                          </button>
+                          <IconButton label={text("inspectStructure")} onClick={() => chooseObject(relation.objectName)}>
+                            <Eye aria-hidden="true" size={18} />
+                          </IconButton>
                         </td>
                       </tr>
                     );

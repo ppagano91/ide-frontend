@@ -2,7 +2,7 @@
 
 Acceso público de la Infraestructura de Datos Espaciales y área de administración. La raíz se puede abrir sin sesión. `/admin` usa la cookie de FastAPI. La sesión se inicia en Keycloak a través del backend y el navegador no guarda los tokens del proveedor.
 
-El informe de registro y columnas está en [`docs/11_FASE_3_4_REGISTRO_RECURSOS_COLUMNAS.md`](../docs/11_FASE_3_4_REGISTRO_RECURSOS_COLUMNAS.md). El de esquemas y descubrimiento está en [`docs/10_FASE_3_3_ESQUEMAS_DESCUBRIMIENTO.md`](../docs/10_FASE_3_3_ESQUEMAS_DESCUBRIMIENTO.md). El de conexiones está en [`docs/09_FASE_3_2_ADMINISTRACION_CONEXIONES.md`](../docs/09_FASE_3_2_ADMINISTRACION_CONEXIONES.md). El de la sesión inicial está en [`docs/08_FASE_3_1_FRONTEND_INICIAL_AUTH.md`](../docs/08_FASE_3_1_FRONTEND_INICIAL_AUTH.md). El contrato de la cookie está en [`docs/07_FASE_2_6_AUTENTICACION_BFF.md`](../docs/07_FASE_2_6_AUTENTICACION_BFF.md).
+El informe de consolidación visual está en [`docs/12_FASE_3_4_1_CONSOLIDACION_UI_UX.md`](../docs/12_FASE_3_4_1_CONSOLIDACION_UI_UX.md). El de registro y columnas está en [`docs/11_FASE_3_4_REGISTRO_RECURSOS_COLUMNAS.md`](../docs/11_FASE_3_4_REGISTRO_RECURSOS_COLUMNAS.md). El de esquemas y descubrimiento está en [`docs/10_FASE_3_3_ESQUEMAS_DESCUBRIMIENTO.md`](../docs/10_FASE_3_3_ESQUEMAS_DESCUBRIMIENTO.md). El de conexiones está en [`docs/09_FASE_3_2_ADMINISTRACION_CONEXIONES.md`](../docs/09_FASE_3_2_ADMINISTRACION_CONEXIONES.md). El de la sesión inicial está en [`docs/08_FASE_3_1_FRONTEND_INICIAL_AUTH.md`](../docs/08_FASE_3_1_FRONTEND_INICIAL_AUTH.md). El contrato de la cookie está en [`docs/07_FASE_2_6_AUTENTICACION_BFF.md`](../docs/07_FASE_2_6_AUTENTICACION_BFF.md).
 
 `/admin/conexiones` exige `data_sources:manage` y, en el detalle, habilita o deshabilita esquemas autorizados. `/admin/recursos` descubre tablas y vistas y, con `data_resources:manage`, registra una relación de forma explícita. El mismo permiso lista, verifica, activa y desactiva los recursos del catálogo. Consultar columnas pide `data_resources:discover`. Guardar preferencias y el SRID de visualización pide `data_resources:manage`. El descubrimiento no registra recursos por sí solo. Registros sigue pendiente dentro de `/admin`.
 
@@ -48,4 +48,4 @@ npm run typecheck
 npm run build
 ```
 
-Las pruebas no llaman a FastAPI, PostgreSQL ni Keycloak, y no modifican conexiones, esquemas ni tablas geográficas. La última corrida fue `88 passed`. Lint, TypeScript y la compilación de producción terminaron sin errores.
+Las pruebas no llaman a FastAPI, PostgreSQL ni Keycloak, y no modifican conexiones, esquemas ni tablas geográficas. La última corrida fue `97 passed`. Lint, TypeScript y la compilación de producción terminaron sin errores.

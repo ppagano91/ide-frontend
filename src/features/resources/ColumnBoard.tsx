@@ -1,6 +1,8 @@
+import { Pencil } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { useSearchParams } from "react-router";
 import { ConfirmDialog } from "../../components/ConfirmDialog.tsx";
+import { IconButton } from "../../components/IconButton.tsx";
 import { text, type MessageKey } from "../../i18n/messages.ts";
 import { asApiError, isAbortError } from "../../services/api/errors.ts";
 import { describeResourceError } from "../auth/error-text.ts";
@@ -131,9 +133,9 @@ function ColumnTable({
                 <td>{requiredText(column.isRequired)}</td>
                 <td>{column.isPrimaryGeometry ? text("yes") : text("no")}</td>
                 <td>
-                  <button type="button" className="button secondary" onClick={() => onChoose(column.name)}>
-                    {text("configureColumn")}
-                  </button>
+                  <IconButton label={text("configureColumn")} onClick={() => onChoose(column.name)}>
+                    <Pencil aria-hidden="true" size={18} />
+                  </IconButton>
                 </td>
               </tr>
             ))}

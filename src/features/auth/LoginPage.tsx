@@ -1,5 +1,6 @@
 import { Navigate, useSearchParams } from "react-router";
 import { StatusView } from "../../components/StatusView.tsx";
+import { ThemeControl } from "../../components/ThemeControl.tsx";
 import { text } from "../../i18n/messages.ts";
 import { useAuth } from "./auth-state.ts";
 import { describeError } from "./error-text.ts";
@@ -19,7 +20,9 @@ export function LoginPage() {
   const loginFailed = params.get("error") === "login_failed";
   return (
     <main className="gate">
-      <section className="card">
+      <div className="gate-stack">
+        <ThemeControl />
+        <section className="card">
         <p className="eyebrow">{text("productName")}</p>
         <h1>{text("loginTitle")}</h1>
         <p>{text("loginIntro")}</p>
@@ -28,7 +31,8 @@ export function LoginPage() {
         <button type="button" className="button" onClick={auth.login}>
           {text("login")}
         </button>
-      </section>
+        </section>
+      </div>
     </main>
   );
 }

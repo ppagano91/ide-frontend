@@ -4,6 +4,7 @@ import { createMemoryRouter, RouterProvider } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { appRoutes } from "../../app/router/index.tsx";
 import { messages } from "../../i18n/messages.ts";
+import { ThemeProvider } from "../../preferences/ThemeProvider.tsx";
 import { AuthProvider } from "../auth/AuthProvider.tsx";
 
 const issuer = "http://localhost:8081/keycloak/realms/ide";
@@ -82,9 +83,11 @@ function installFetch(options: {
 function renderDetail() {
   const router = createMemoryRouter(appRoutes, { initialEntries: ["/admin/conexiones/7"] });
   return render(
-    <AuthProvider>
-      <RouterProvider router={router} />
-    </AuthProvider>,
+    <ThemeProvider>
+      <AuthProvider>
+        <RouterProvider router={router} />
+      </AuthProvider>
+    </ThemeProvider>,
   );
 }
 

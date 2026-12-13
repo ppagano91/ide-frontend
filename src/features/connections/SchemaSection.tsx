@@ -1,6 +1,8 @@
+import { Power, RefreshCw } from "lucide-react";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Link } from "react-router";
 import { ConfirmDialog } from "../../components/ConfirmDialog.tsx";
+import { IconButton } from "../../components/IconButton.tsx";
 import { text, type MessageKey } from "../../i18n/messages.ts";
 import { ApiError, asApiError, isAbortError } from "../../services/api/errors.ts";
 import { describeError } from "../auth/error-text.ts";
@@ -171,9 +173,8 @@ export function SchemaSection({ source }: { source: DataSource }) {
           <h2>{text("schemasTitle")}</h2>
           <p className="hint">{text("schemasIntro")}</p>
         </div>
-        <button
-          type="button"
-          className="button secondary"
+        <IconButton
+          label={text("refresh")}
           disabled={pending}
           onClick={() => {
             setLoading(true);
@@ -181,8 +182,8 @@ export function SchemaSection({ source }: { source: DataSource }) {
             setReloadKey((current) => current + 1);
           }}
         >
-          {text("refresh")}
-        </button>
+          <RefreshCw aria-hidden="true" size={18} />
+        </IconButton>
       </div>
       {notice ? (
         <p className="notice" role="status">
@@ -218,23 +219,21 @@ export function SchemaSection({ source }: { source: DataSource }) {
                   </td>
                   <td>
                     {schema.isEnabled ? (
-                      <button
-                        type="button"
-                        className="button secondary"
+                      <IconButton
+                        label={text("disableSchema")}
                         disabled={pending}
                         onClick={() => setDisableTarget(schema.schemaName)}
                       >
-                        {text("disableSchema")}
-                      </button>
+                        <Power aria-hidden="true" size={18} />
+                      </IconButton>
                     ) : (
-                      <button
-                        type="button"
-                        className="button secondary"
+                      <IconButton
+                        label={text("enableSchema")}
                         disabled={pending}
                         onClick={() => void enable(schema.schemaName)}
                       >
-                        {text("enableSchema")}
-                      </button>
+                        <Power aria-hidden="true" size={18} />
+                      </IconButton>
                     )}
                   </td>
                 </tr>
@@ -288,17 +287,16 @@ export function SchemaSection({ source }: { source: DataSource }) {
         ) : null}
         {canDiscover && source.isActive ? (
           <>
-            <button
-              type="button"
-              className="button secondary"
+            <IconButton
+              label={text("refresh")}
               onClick={() => {
                 setVisibleLoading(true);
                 setVisibleError(null);
                 setVisibleReload((current) => current + 1);
               }}
             >
-              {text("refresh")}
-            </button>
+              <RefreshCw aria-hidden="true" size={18} />
+            </IconButton>
             {visibleError ? (
               <p className="alert" role="alert">
                 {describeError(visibleError)}

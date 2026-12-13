@@ -53,6 +53,7 @@ export function parseSession(value: unknown): SessionSnapshot {
     permissions,
     csrfToken,
     expiresAt: typeof expiresAt === "string" && expiresAt !== "" ? expiresAt : null,
+    displayName: presentationName(value.display_name),
   };
 }
 
@@ -66,7 +67,7 @@ export function parseCurrentUser(value: unknown): CurrentUser {
   if (!subject || !issuer || !permissions) {
     throw invalidResponse();
   }
-  return { subject, issuer, permissions };
+  return { subject, issuer, permissions, displayName: presentationName(value.display_name) };
 }
 
 export function parseLogout(value: unknown): string {
@@ -74,6 +75,26 @@ export function parseLogout(value: unknown): string {
     throw invalidResponse();
   }
   return requireHttpUrl(value.end_session_url);
+}
+
+function presentationName(value: unknown): string | null {
+  if (value === undefined || value === null) {
+    return null;
+  }
+  if (typeof value !== "string" || value.trim() === "" || hasControlCharacter(value)) {
+    throw invalidResponse();
+  }
+  return value.trim();
+}
+
+function hasControlCharacter(value: string): boolean {
+  for (const character of value) {
+    const code = character.codePointAt(0) ?? 0;
+    if (code < 32) {
+      return true;
+    }
+  }
+  return false;
 }
 
 function requiredText(value: unknown): string | null {

@@ -1,6 +1,8 @@
+import { Plug, Power, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router";
 import { ConfirmDialog } from "../../components/ConfirmDialog.tsx";
+import { IconButton } from "../../components/IconButton.tsx";
 import { formatTimestamp } from "../../i18n/format.ts";
 import { text, type MessageKey } from "../../i18n/messages.ts";
 import { ApiError, asApiError, isAbortError } from "../../services/api/errors.ts";
@@ -212,9 +214,8 @@ export function ConnectionDetailPage() {
               </p>
             ) : null}
             <div className="actions">
-              <button
-                type="button"
-                className="button"
+              <IconButton
+                label={busy === "verify" ? text("verifying") : text("verifyConnection")}
                 disabled={busy !== null}
                 onClick={() =>
                   void run("verify", async () => {
@@ -233,26 +234,24 @@ export function ConnectionDetailPage() {
                   })
                 }
               >
-                {busy === "verify" ? text("verifying") : text("verifyConnection")}
-              </button>
+                <Plug aria-hidden="true" size={18} />
+              </IconButton>
               {source.isActive ? (
-                <button
-                  type="button"
-                  className="button secondary"
+                <IconButton
+                  label={text("deactivate")}
                   disabled={busy !== null}
                   onClick={() => setConfirm("deactivate")}
                 >
-                  {text("deactivate")}
-                </button>
+                  <Power aria-hidden="true" size={18} />
+                </IconButton>
               ) : (
-                <button
-                  type="button"
-                  className="button secondary"
+                <IconButton
+                  label={text("activate")}
                   disabled={busy !== null}
                   onClick={() => setConfirm("activate")}
                 >
-                  {text("activate")}
-                </button>
+                  <Power aria-hidden="true" size={18} />
+                </IconButton>
               )}
             </div>
             {confirm === "activate" ? (
@@ -372,14 +371,14 @@ export function ConnectionDetailPage() {
 
           <section className="panel">
             <h2>{text("deleteConnection")}</h2>
-            <button
-              type="button"
-              className="button danger"
+            <IconButton
+              label={text("deleteConnection")}
+              className="danger"
               disabled={busy !== null}
               onClick={() => setConfirm("delete")}
             >
-              {text("deleteConnection")}
-            </button>
+              <Trash2 aria-hidden="true" size={18} />
+            </IconButton>
             {confirm === "delete" ? (
               <ConfirmDialog
                 title={text("deleteTitle")}

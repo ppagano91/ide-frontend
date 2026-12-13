@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { appRoutes } from "../../app/router/index.tsx";
 import { messages } from "../../i18n/messages.ts";
 import { navigateTo } from "../../services/navigation.ts";
+import { ThemeProvider } from "../../preferences/ThemeProvider.tsx";
 import { AuthProvider } from "../auth/AuthProvider.tsx";
 
 vi.mock("../../services/navigation.ts", () => ({
@@ -103,9 +104,11 @@ function installFetch(options: {
 function renderAt(path: string) {
   const router = createMemoryRouter(appRoutes, { initialEntries: [path] });
   return render(
-    <AuthProvider>
-      <RouterProvider router={router} />
-    </AuthProvider>,
+    <ThemeProvider>
+      <AuthProvider>
+        <RouterProvider router={router} />
+      </AuthProvider>
+    </ThemeProvider>,
   );
 }
 

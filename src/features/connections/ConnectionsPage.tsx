@@ -1,5 +1,7 @@
+import { Eye, Plus } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { Link, useLocation } from "react-router";
+import { IconLink } from "../../components/IconButton.tsx";
 import { text } from "../../i18n/messages.ts";
 import { formatTimestamp, pageRange } from "../../i18n/format.ts";
 import { ApiError, asApiError, isAbortError } from "../../services/api/errors.ts";
@@ -62,6 +64,7 @@ export function ConnectionsPage() {
           <p>{text("connectionsIntro")}</p>
         </div>
         <Link to="/admin/conexiones/nueva" className="button">
+          <Plus aria-hidden="true" size={18} />
           {text("registerConnection")}
         </Link>
       </div>
@@ -124,7 +127,9 @@ export function ConnectionsPage() {
                       <time dateTime={source.updatedAt}>{formatTimestamp(source.updatedAt)}</time>
                     </td>
                     <td>
-                      <Link to={`/admin/conexiones/${source.id}`}>{text("connectionDetail")}</Link>
+                      <IconLink label={text("connectionDetail")} to={`/admin/conexiones/${source.id}`}>
+                        <Eye aria-hidden="true" size={18} />
+                      </IconLink>
                     </td>
                   </tr>
                 ))}

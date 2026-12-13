@@ -58,6 +58,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         user: {
           subject: currentUser.subject,
           issuer: currentUser.issuer,
+          displayName: currentUser.displayName,
           permissions: session.permissions,
           expiresAt: session.expiresAt,
         },

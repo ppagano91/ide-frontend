@@ -4,6 +4,7 @@ import { text } from "../../i18n/messages.ts";
 import { describeError } from "../../features/auth/error-text.ts";
 import { useAuth } from "../../features/auth/auth-state.ts";
 import { loginRoute, loginRouteFor } from "../../features/auth/paths.ts";
+import { ThemeControl } from "../ThemeControl.tsx";
 import { SessionBar } from "./SessionBar.tsx";
 
 export function PublicLayout() {
@@ -29,7 +30,10 @@ export function PublicLayout() {
           <span className="eyebrow">{text("productName")}</span>
           <span className="brand-title">{text("appTitle")}</span>
         </NavLink>
-        <SessionBar />
+        <div className="header-tools">
+          <ThemeControl />
+          <SessionBar />
+        </div>
       </header>
       <main id="contenido" className="content public-content">
         {auth.status !== "authenticated" && auth.error ? (

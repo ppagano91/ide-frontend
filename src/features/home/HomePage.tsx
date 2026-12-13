@@ -1,5 +1,6 @@
 import { formatTimestamp } from "../../i18n/format.ts";
 import { text } from "../../i18n/messages.ts";
+import { accountLabel } from "../auth/account-label.ts";
 import { useAuth } from "../auth/auth-state.ts";
 import { permissionLabel } from "../auth/permissions.ts";
 
@@ -17,6 +18,8 @@ export function HomePage() {
       <section>
         <h2>{text("sessionTitle")}</h2>
         <dl className="facts">
+          <dt>{text("displayName")}</dt>
+          <dd>{accountLabel(user)}</dd>
           <dt>{text("subject")}</dt>
           <dd>{user.subject}</dd>
           <dt>{text("issuer")}</dt>

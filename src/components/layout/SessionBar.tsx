@@ -1,8 +1,11 @@
+import { LogOut } from "lucide-react";
 import { Link } from "react-router";
 import { text } from "../../i18n/messages.ts";
+import { accountLabel } from "../../features/auth/account-label.ts";
 import { useAuth } from "../../features/auth/auth-state.ts";
 import { describeError } from "../../features/auth/error-text.ts";
 import { loginRoute } from "../../features/auth/paths.ts";
+import { IconButton } from "../IconButton.tsx";
 
 export function SessionBar() {
   const { user, status, error, logout, logoutPending } = useAuth();
@@ -20,18 +23,13 @@ export function SessionBar() {
   }
   return (
     <div className="session-bar">
-      <p>
-        {text("signedInAs")} <strong className="session-subject">{user.subject}</strong>
+      <p className="session-identity">
+        {text("signedInAs")} <strong>{accountLabel(user)}</strong>
       </p>
       {error ? <p role="alert">{describeError(error)}</p> : null}
-      <button
-        type="button"
-        className="button secondary"
-        onClick={() => logout()}
-        disabled={logoutPending}
-      >
-        {logoutPending ? text("loggingOut") : text("logout")}
-      </button>
+      <IconButton label={text("logout")} onClick={() => logout()} disabled={logoutPending}>
+        <LogOut aria-hidden="true" size={18} />
+      </IconButton>
     </div>
   );
 }

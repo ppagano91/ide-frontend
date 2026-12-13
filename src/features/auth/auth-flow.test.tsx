@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { appRoutes } from "../../app/router/index.tsx";
 import { messages } from "../../i18n/messages.ts";
 import { navigateTo } from "../../services/navigation.ts";
+import { ThemeProvider } from "../../preferences/ThemeProvider.tsx";
 import { AuthProvider } from "./AuthProvider.tsx";
 
 vi.mock("../../services/navigation.ts", () => ({
@@ -22,7 +23,10 @@ function jsonResponse(body: unknown, status = 200): Response {
   });
 }
 
-function sessionBody(permissions: readonly string[]): Record<string, unknown> {
+function sessionBody(
+  permissions: readonly string[],
+  displayName?: string | null,
+): Record<string, unknown> {
   return {
     authenticated: true,
     subject: "user-1",
@@ -33,14 +37,16 @@ function sessionBody(permissions: readonly string[]): Record<string, unknown> {
     access_token: "secret-access-token",
     refresh_token: "secret-refresh-token",
     id_token: "secret-id-token",
+    ...(displayName === undefined ? {} : { display_name: displayName }),
   };
 }
 
-function userBody(permissions: readonly string[]): Record<string, unknown> {
+function userBody(permissions: readonly string[], displayName?: string | null): Record<string, unknown> {
   return {
     subject: "user-1",
     issuer,
     permissions,
+    ...(displayName === undefined ? {} : { display_name: displayName }),
   };
 }
 
@@ -78,9 +84,11 @@ function installFetch(handlers: {
 function renderAt(path: string) {
   const router = createMemoryRouter(appRoutes, { initialEntries: [path] });
   return render(
-    <AuthProvider>
-      <RouterProvider router={router} />
-    </AuthProvider>,
+    <ThemeProvider>
+      <AuthProvider>
+        <RouterProvider router={router} />
+      </AuthProvider>
+    </ThemeProvider>,
   );
 }
 
@@ -159,10 +167,38 @@ describe("browser session", () => {
     });
     renderAt("/admin");
     expect(await screen.findByRole("heading", { name: messages.adminTitle })).toBeInTheDocument();
+    const identity = screen.getByText(messages.signedInAs).closest("p");
+    expect(identity).toHaveTextContent(messages.accountName);
+    expect(identity).not.toHaveTextContent("user-1");
     expect(screen.getAllByText("user-1").length).toBeGreaterThan(0);
     expect(screen.getByText("data_sources:manage")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: messages.connections })).toBeInTheDocument();
     expect(navigateTo).not.toHaveBeenCalled();
+  });
+
+  it("shows a presentation name and keeps the subject as a technical field", async () => {
+    installFetch({
+      session: () => jsonResponse(sessionBody(["data_sources:manage"], "Ana Pérez")),
+      me: () => jsonResponse(userBody(["data_sources:manage"], "Ana Pérez")),
+    });
+    renderAt("/admin");
+    const identity = (await screen.findByText(messages.signedInAs)).closest("p");
+    expect(identity).toHaveTextContent("Ana Pérez");
+    expect(identity).not.toHaveTextContent("user-1");
+    expect(screen.getByText(messages.displayName).closest("div, dl")?.textContent).toContain("Ana Pérez");
+    expect(screen.getAllByText("user-1").length).toBeGreaterThan(0);
+  });
+
+  it("does not use the subject as the visible account name", async () => {
+    installFetch({
+      session: () => jsonResponse(sessionBody(["data_sources:manage"], "user-1")),
+      me: () => jsonResponse(userBody(["data_sources:manage"], "user-1")),
+    });
+    renderAt("/");
+    const identity = (await screen.findByText(messages.signedInAs)).closest("p");
+    expect(identity).toHaveTextContent(messages.accountName);
+    expect(identity).not.toHaveTextContent("user-1");
+    expect(screen.queryByText("user-1")).not.toBeInTheDocument();
   });
 
   it("sends an authenticated user away from the login screen", async () => {
@@ -315,7 +351,9 @@ describe("browser session", () => {
     renderAt("/");
     await user.click(await screen.findByRole("button", { name: messages.logout }));
     expect(await screen.findByRole("alert")).toHaveTextContent(messages.csrfRequired);
-    expect(screen.getAllByText("user-1").length).toBeGreaterThan(0);
+    expect(screen.getByRole("button", { name: messages.logout })).toBeInTheDocument();
+    expect(screen.getByText(messages.accountName)).toBeInTheDocument();
+    expect(screen.queryByText("user-1")).not.toBeInTheDocument();
     expect(navigateTo).not.toHaveBeenCalled();
   });
 
