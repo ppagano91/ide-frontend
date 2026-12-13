@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { navigateTo } from "../../services/navigation.ts";
+import { apiRequest, type ApiRequest } from "../../services/api/client.ts";
 import { ApiError, asApiError, isAbortError } from "../../services/api/errors.ts";
 import { fetchCurrentUser, fetchSession, loginUrl, logoutSession } from "./auth-api.ts";
 import { AuthContext, type AuthStatus } from "./auth-state.ts";
@@ -97,6 +98,36 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await load(openRequest());
   }, [load, openRequest]);
 
+  const callApi = useCallback(async (request: ApiRequest) => {
+    const method = request.method ?? "GET";
+    const mutating = method !== "GET";
+    if (mutating && !csrfRef.current) {
+      throw new ApiError({
+        kind: "forbidden",
+        status: 403,
+        code: "csrf_required",
+        message: "A CSRF token is required.",
+        requestId: null,
+      });
+    }
+    try {
+      return await apiRequest({
+        ...request,
+        csrfToken: mutating ? (csrfRef.current ?? undefined) : undefined,
+      });
+    } catch (error) {
+      if (isAbortError(error)) {
+        throw error;
+      }
+      const apiError = asApiError(error);
+      if (apiError.kind === "unauthorized") {
+        csrfRef.current = null;
+        setState({ status: "anonymous", user: null, error: apiError });
+      }
+      throw apiError;
+    }
+  }, []);
+
   const login = useCallback(() => {
     navigateTo(loginUrl());
   }, []);
@@ -154,8 +185,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       login,
       logout,
       refresh,
+      callApi,
     }),
-    [state, logoutPending, login, logout, refresh],
+    [state, logoutPending, login, logout, refresh, callApi],
   );
 
   return <AuthContext value={value}>{children}</AuthContext>;

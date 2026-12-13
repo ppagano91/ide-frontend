@@ -12,28 +12,28 @@ type NavItem = {
 };
 
 const items: NavItem[] = [
-  { to: "/", label: text("home"), end: true, permissions: null },
+  { to: "/admin", label: text("adminHome"), end: true, permissions: null },
   {
-    to: "/conexiones",
+    to: "/admin/conexiones",
     label: text("connections"),
     end: false,
     permissions: [PERMISSIONS.dataSourcesManage],
   },
   {
-    to: "/recursos",
+    to: "/admin/recursos",
     label: text("resources"),
     end: false,
     permissions: [PERMISSIONS.dataResourcesDiscover, PERMISSIONS.dataResourcesManage],
   },
   {
-    to: "/registros",
+    to: "/admin/registros",
     label: text("records"),
     end: false,
     permissions: [PERMISSIONS.dataResourcesDiscover],
   },
 ];
 
-export function AppLayout() {
+export function AdminLayout() {
   const { permissions } = useAuth();
   const visible = items.filter(
     (item) => item.permissions === null || hasAnyPermission(permissions, item.permissions),
@@ -63,7 +63,7 @@ export function AppLayout() {
             </NavLink>
           ))}
         </nav>
-        <main id="contenido" className="content">
+        <main id="contenido" className="content admin-content">
           <Outlet />
         </main>
       </div>

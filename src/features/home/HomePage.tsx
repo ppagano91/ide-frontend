@@ -1,3 +1,4 @@
+import { formatTimestamp } from "../../i18n/format.ts";
 import { text } from "../../i18n/messages.ts";
 import { useAuth } from "../auth/auth-state.ts";
 import { permissionLabel } from "../auth/permissions.ts";
@@ -10,7 +11,7 @@ export function HomePage() {
   return (
     <section className="panel">
       <div>
-        <h1>{text("homeTitle")}</h1>
+        <h1>{text("adminTitle")}</h1>
         <p>{text("homeIntro")}</p>
       </div>
       <section>
@@ -46,15 +47,4 @@ export function HomePage() {
       </section>
     </section>
   );
-}
-
-function formatTimestamp(value: string): string {
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) {
-    return value;
-  }
-  return new Intl.DateTimeFormat("es", {
-    dateStyle: "medium",
-    timeStyle: "short",
-  }).format(date);
 }

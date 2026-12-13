@@ -66,6 +66,9 @@ function installFetch(handlers: {
       }
       return handlers.logout(init);
     }
+    if (url.includes("/api/v1/data-sources")) {
+      return jsonResponse({ items: [], limit: 20, offset: 0, total: 0 });
+    }
     throw new Error(`unexpected ${url}`);
   });
   vi.stubGlobal("fetch", fetchMock);
@@ -96,12 +99,13 @@ describe("browser session", () => {
     expect(sessionStorage.length).toBe(0);
   });
 
-  it("shows the login screen when the application starts without a session", async () => {
+  it("shows the public page when the application starts without a session", async () => {
     installFetch({ session: () => jsonResponse({ authenticated: false }) });
     renderAt("/");
-    expect(await screen.findByRole("heading", { name: messages.loginTitle })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: messages.login })).toBeInTheDocument();
-    expect(screen.queryByRole("heading", { name: messages.homeTitle })).not.toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: messages.publicTitle })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: messages.login })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: messages.login })).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: messages.connectionsTitle })).not.toBeInTheDocument();
     expect(navigateTo).not.toHaveBeenCalled();
   });
 
@@ -116,14 +120,15 @@ describe("browser session", () => {
           }),
       ),
     );
-    renderAt("/");
+    renderAt("/admin");
     expect(screen.getByRole("status")).toHaveTextContent(messages.checkingSession);
-    expect(screen.queryByRole("heading", { name: messages.homeTitle })).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: messages.adminTitle })).not.toBeInTheDocument();
     expect(
       screen.queryByRole("heading", { name: messages.connectionsTitle }),
     ).not.toBeInTheDocument();
     resolveSession(jsonResponse({ authenticated: false }));
     expect(await screen.findByRole("heading", { name: messages.loginTitle })).toBeInTheDocument();
+    expect(navigateTo).not.toHaveBeenCalled();
   });
 
   it("navigates to the backend login and does not call the identity provider directly", async () => {
@@ -152,8 +157,8 @@ describe("browser session", () => {
       session: () => jsonResponse(sessionBody(["data_sources:manage"])),
       me: () => jsonResponse(userBody(["data_sources:manage"])),
     });
-    renderAt("/");
-    expect(await screen.findByRole("heading", { name: messages.homeTitle })).toBeInTheDocument();
+    renderAt("/admin");
+    expect(await screen.findByRole("heading", { name: messages.adminTitle })).toBeInTheDocument();
     expect(screen.getAllByText("user-1").length).toBeGreaterThan(0);
     expect(screen.getByText("data_sources:manage")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: messages.connections })).toBeInTheDocument();
@@ -166,7 +171,7 @@ describe("browser session", () => {
       me: () => jsonResponse(userBody(["data_sources:manage"])),
     });
     renderAt("/acceso");
-    expect(await screen.findByRole("heading", { name: messages.homeTitle })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: messages.publicTitle })).toBeInTheDocument();
     expect(navigateTo).not.toHaveBeenCalled();
   });
 
@@ -175,7 +180,7 @@ describe("browser session", () => {
       session: () => jsonResponse(sessionBody(["data_resources:discover"])),
       me: () => jsonResponse(userBody(["data_resources:discover"])),
     });
-    renderAt("/conexiones");
+    renderAt("/admin/conexiones");
     expect(await screen.findByRole("heading", { name: messages.forbiddenTitle })).toBeInTheDocument();
     expect(screen.queryByText(messages.sectionPending)).not.toBeInTheDocument();
     expect(screen.queryByRole("link", { name: messages.connections })).not.toBeInTheDocument();
@@ -183,16 +188,15 @@ describe("browser session", () => {
     expect(screen.getByRole("link", { name: messages.records })).toBeInTheDocument();
   });
 
-  it("shows the empty section when the session includes the required permission", async () => {
+  it("shows the connection list when the session includes the required permission", async () => {
     installFetch({
       session: () => jsonResponse(sessionBody(["data_sources:manage"])),
       me: () => jsonResponse(userBody(["data_sources:manage"])),
     });
-    renderAt("/conexiones");
-    expect(
-      await screen.findByRole("heading", { name: messages.connectionsTitle }),
-    ).toBeInTheDocument();
-    expect(screen.getByText(messages.sectionPending)).toBeInTheDocument();
+    renderAt("/admin/conexiones");
+    expect(await screen.findByText(messages.connectionsEmpty)).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: messages.connectionsTitle })).toBeInTheDocument();
+    expect(screen.queryByText(messages.sectionPending)).not.toBeInTheDocument();
   });
 
   it("hides administration links when the session has no permissions", async () => {
@@ -200,7 +204,7 @@ describe("browser session", () => {
       session: () => jsonResponse(sessionBody([])),
       me: () => jsonResponse(userBody([])),
     });
-    renderAt("/");
+    renderAt("/admin");
     expect(await screen.findByText(messages.noPermissions)).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: messages.connections })).not.toBeInTheDocument();
     expect(screen.queryByRole("link", { name: messages.resources })).not.toBeInTheDocument();
@@ -222,10 +226,10 @@ describe("browser session", () => {
           401,
         ),
     });
-    renderAt("/");
+    renderAt("/admin");
     expect(await screen.findByRole("heading", { name: messages.loginTitle })).toBeInTheDocument();
     expect(screen.getByRole("alert")).toHaveTextContent(messages.sessionExpired);
-    expect(screen.queryByRole("heading", { name: messages.homeTitle })).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: messages.adminTitle })).not.toBeInTheDocument();
     expect(screen.queryByText(/Authentication is required/i)).not.toBeInTheDocument();
     expect(navigateTo).not.toHaveBeenCalled();
   });
@@ -242,7 +246,7 @@ describe("browser session", () => {
     expect(screen.getByRole("alert")).toHaveTextContent(messages.networkError);
     expect(screen.queryByRole("button", { name: messages.login })).not.toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: messages.retry }));
-    expect(await screen.findByRole("heading", { name: messages.loginTitle })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: messages.publicTitle })).toBeInTheDocument();
     expect(navigateTo).not.toHaveBeenCalled();
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
@@ -332,7 +336,7 @@ describe("browser session", () => {
     installFetch({ session: () => jsonResponse({ authenticated: false }) });
     renderAt("/no-existe");
     expect(screen.getByRole("heading", { name: messages.notFoundTitle })).toBeInTheDocument();
-    expect(screen.queryByRole("heading", { name: messages.homeTitle })).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: messages.publicTitle })).not.toBeInTheDocument();
     expect(navigateTo).not.toHaveBeenCalled();
   });
 });

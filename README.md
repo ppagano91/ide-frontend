@@ -1,8 +1,10 @@
 # IDE Frontend
 
-Aplicación administrativa de la Infraestructura de Datos Espaciales. Inicia la sesión en Keycloak a través de FastAPI y no guarda los tokens del proveedor en el navegador.
+Acceso público de la Infraestructura de Datos Espaciales y área de administración. La raíz se puede abrir sin sesión. `/admin` usa la cookie de FastAPI. La sesión se inicia en Keycloak a través del backend y el navegador no guarda los tokens del proveedor.
 
-El informe de esta fase está en [`docs/08_FASE_3_1_FRONTEND_INICIAL_AUTH.md`](../docs/08_FASE_3_1_FRONTEND_INICIAL_AUTH.md). El contrato de la cookie está en [`docs/07_FASE_2_6_AUTENTICACION_BFF.md`](../docs/07_FASE_2_6_AUTENTICACION_BFF.md).
+El informe de conexiones está en [`docs/09_FASE_3_2_ADMINISTRACION_CONEXIONES.md`](../docs/09_FASE_3_2_ADMINISTRACION_CONEXIONES.md). El de la sesión inicial está en [`docs/08_FASE_3_1_FRONTEND_INICIAL_AUTH.md`](../docs/08_FASE_3_1_FRONTEND_INICIAL_AUTH.md). El contrato de la cookie está en [`docs/07_FASE_2_6_AUTENTICACION_BFF.md`](../docs/07_FASE_2_6_AUTENTICACION_BFF.md).
+
+`/admin/conexiones` exige `data_sources:manage`. Recursos y registros siguen pendientes dentro de `/admin`.
 
 ## Requisitos
 
@@ -46,4 +48,4 @@ npm run typecheck
 npm run build
 ```
 
-Las pruebas no llaman a FastAPI, PostgreSQL ni Keycloak. La última corrida fue `28 passed`. Lint y la compilación de producción terminaron sin errores.
+Las pruebas no llaman a FastAPI, PostgreSQL ni Keycloak, y no modifican conexiones. La última corrida fue `47 passed`. Lint, TypeScript y la compilación de producción terminaron sin errores.

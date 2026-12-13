@@ -13,6 +13,18 @@ const codes: Record<string, MessageKey> = {
   invalid_response: "invalidResponse",
   http_error: "requestFailed",
   internal_error: "requestFailed",
+  not_found: "connectionMissing",
+  name_conflict: "nameConflict",
+  source_in_use: "sourceInUse",
+  destination_not_allowed: "destinationNotAllowed",
+  catalog_role_forbidden: "catalogRoleForbidden",
+  credential_unavailable: "credentialUnavailable",
+  master_key_unavailable: "masterKeyUnavailable",
+  master_key_invalid: "masterKeyInvalid",
+  schema_not_allowed: "schemaNotAllowed",
+  schema_not_found: "schemaNotFound",
+  connectivity_failed: "connectivityFailed",
+  validation_error: "validationError",
 };
 
 const fallback: Record<ApiErrorKind, MessageKey> = {

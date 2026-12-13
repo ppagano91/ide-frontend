@@ -1,5 +1,9 @@
 import { createBrowserRouter, type RouteObject } from "react-router";
-import { AppLayout } from "../../components/layout/AppLayout.tsx";
+import { AdminLayout } from "../../components/layout/AppLayout.tsx";
+import { PublicLayout } from "../../components/layout/PublicLayout.tsx";
+import { ConnectionCreatePage } from "../../features/connections/ConnectionCreatePage.tsx";
+import { ConnectionDetailPage } from "../../features/connections/ConnectionDetailPage.tsx";
+import { ConnectionsLayout } from "../../features/connections/ConnectionsLayout.tsx";
 import { ConnectionsPage } from "../../features/connections/ConnectionsPage.tsx";
 import { HomePage } from "../../features/home/HomePage.tsx";
 import { LoginPage } from "../../features/auth/LoginPage.tsx";
@@ -7,6 +11,7 @@ import { PERMISSIONS } from "../../features/auth/permissions.ts";
 import { RequireAuth } from "../../features/auth/RequireAuth.tsx";
 import { RequirePermission } from "../../features/auth/RequirePermission.tsx";
 import { loginRoute } from "../../features/auth/paths.ts";
+import { PublicHomePage } from "../../features/portal/PublicHomePage.tsx";
 import { RecordsPage } from "../../features/records/RecordsPage.tsx";
 import { ResourcesPage } from "../../features/resources/ResourcesPage.tsx";
 import { NotFoundPage } from "../../pages/NotFoundPage.tsx";
@@ -14,21 +19,26 @@ import { NotFoundPage } from "../../pages/NotFoundPage.tsx";
 export const appRoutes: RouteObject[] = [
   { path: loginRoute, element: <LoginPage /> },
   {
-    path: "/",
+    element: <PublicLayout />,
+    children: [{ path: "/", element: <PublicHomePage /> }],
+  },
+  {
+    path: "/admin",
     element: (
       <RequireAuth>
-        <AppLayout />
+        <AdminLayout />
       </RequireAuth>
     ),
     children: [
       { index: true, element: <HomePage /> },
       {
         path: "conexiones",
-        element: (
-          <RequirePermission anyOf={[PERMISSIONS.dataSourcesManage]}>
-            <ConnectionsPage />
-          </RequirePermission>
-        ),
+        element: <ConnectionsLayout />,
+        children: [
+          { index: true, element: <ConnectionsPage /> },
+          { path: "nueva", element: <ConnectionCreatePage /> },
+          { path: ":sourceId", element: <ConnectionDetailPage /> },
+        ],
       },
       {
         path: "recursos",

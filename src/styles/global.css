@@ -31,6 +31,7 @@ body {
 
 h1,
 h2,
+h3,
 p {
   margin-top: 0;
 }
@@ -41,7 +42,8 @@ h1 {
   line-height: 1.25;
 }
 
-h2 {
+h2,
+h3 {
   margin-bottom: 12px;
   font-size: 1.1rem;
 }
@@ -160,7 +162,11 @@ code {
 
 .content {
   padding: 28px 32px 48px;
-  max-width: 960px;
+  max-width: 1120px;
+}
+
+.public-content {
+  max-width: 760px;
 }
 
 .panel {
@@ -243,6 +249,10 @@ code {
   border-color: var(--line);
 }
 
+.button.danger {
+  background: var(--danger);
+}
+
 .actions {
   display: flex;
   flex-wrap: wrap;
@@ -255,6 +265,113 @@ code {
   border-radius: 8px;
   background: var(--danger-bg);
   color: var(--danger);
+}
+
+.notice {
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: 8px;
+  background: #e7f6ee;
+  color: #146c43;
+}
+
+.hint {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.92rem;
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+}
+
+.form {
+  display: grid;
+  gap: 14px;
+  max-width: 640px;
+}
+
+.field {
+  display: grid;
+  gap: 6px;
+}
+
+.field input {
+  min-height: 40px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  color: inherit;
+  font: inherit;
+}
+
+.table-wrap {
+  overflow-x: auto;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+th,
+td {
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  vertical-align: top;
+}
+
+tbody tr:last-child th,
+tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  min-height: 28px;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: var(--bg);
+  color: var(--muted);
+  font-size: 0.85rem;
+  font-weight: 650;
+}
+
+.badge.active {
+  background: #e7f6ee;
+  color: #146c43;
+}
+
+.confirm {
+  display: grid;
+  gap: 12px;
+  max-width: 640px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
 }
 
 @media (max-width: 760px) {
@@ -289,5 +406,9 @@ code {
 
   .facts {
     grid-template-columns: 1fr;
+  }
+
+  .toolbar {
+    align-items: stretch;
   }
 }
