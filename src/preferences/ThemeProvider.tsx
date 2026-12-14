@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { writeThemeChoice, type ThemeChoice } from "./storage.ts";
-import { applyTheme, currentThemeChoice, watchSystemTheme } from "./theme.ts";
+import { applyTheme, currentThemeChoice } from "./theme.ts";
 import { ThemeContext } from "./theme-state.ts";
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
@@ -8,10 +8,6 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     applyTheme(choice);
-    if (choice !== "system") {
-      return;
-    }
-    return watchSystemTheme(() => applyTheme("system"));
   }, [choice]);
 
   const setChoice = (next: ThemeChoice) => {

@@ -109,37 +109,55 @@ describe("visual preferences", () => {
     vi.unstubAllGlobals();
   });
 
-  it("applies light, dark and the system preference without storing a choice until the user changes it", async () => {
-    const media = installMedia({ dark: true });
+  it("starts in light mode and toggles to dark without storing a choice until the user changes it", async () => {
     installFetch([]);
+    const user = userEvent.setup();
     renderAt("/");
     expect(await screen.findByRole("heading", { name: messages.publicTitle })).toBeInTheDocument();
     expect(localStorage.length).toBe(0);
-    expect(document.documentElement.dataset.theme).toBe("dark");
-    expect(screen.getByRole("radio", { name: messages.themeSystem })).toBeChecked();
-
-    const user = userEvent.setup();
-    await user.click(screen.getByRole("radio", { name: messages.themeLight }));
     expect(document.documentElement.dataset.theme).toBe("light");
-    expect(localStorage.getItem(themeKey)).toBe("light");
-
-    await user.click(screen.getByRole("radio", { name: messages.themeDark }));
+    expect(screen.queryByRole("radio")).not.toBeInTheDocument();
+    const toggle = screen.getByRole("button", { name: messages.activateDark });
+    await user.hover(toggle);
+    expect(screen.getByRole("tooltip", { hidden: true })).toHaveTextContent(messages.activateDark);
+    await user.click(toggle);
     expect(document.documentElement.dataset.theme).toBe("dark");
     expect(localStorage.getItem(themeKey)).toBe("dark");
+    expect(screen.getByRole("button", { name: messages.activateLight })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: messages.activateLight }));
+    expect(document.documentElement.dataset.theme).toBe("light");
+    expect(localStorage.getItem(themeKey)).toBe("light");
+  });
 
-    await user.click(screen.getByRole("radio", { name: messages.themeSystem }));
+  it("restores the saved theme and treats a stored system choice as light", async () => {
+    localStorage.setItem(themeKey, "dark");
+    installFetch([]);
+    const first = renderAt("/");
+    expect(await screen.findByRole("heading", { name: messages.publicTitle })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: messages.activateLight })).toBeInTheDocument();
     expect(document.documentElement.dataset.theme).toBe("dark");
-    media.state.dark = false;
-    media.notify();
+    first.unmount();
+    localStorage.setItem(themeKey, "system");
+    renderAt("/");
+    expect(await screen.findByRole("heading", { name: messages.publicTitle })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: messages.activateDark })).toBeInTheDocument();
     expect(document.documentElement.dataset.theme).toBe("light");
   });
 
-  it("restores the saved theme", async () => {
-    localStorage.setItem(themeKey, "dark");
+  it("shows the theme tooltip from the keyboard and hides it on the next control", async () => {
     installFetch([]);
+    const user = userEvent.setup();
     renderAt("/");
-    expect(await screen.findByRole("radio", { name: messages.themeDark })).toBeChecked();
-    expect(document.documentElement.dataset.theme).toBe("dark");
+    await screen.findByRole("heading", { name: messages.publicTitle });
+    await user.tab();
+    await user.tab();
+    await user.tab();
+    expect(screen.getByRole("button", { name: messages.activateDark })).toHaveFocus();
+    expect(screen.getByRole("tooltip", { hidden: true })).toHaveTextContent(messages.activateDark);
+    await user.tab();
+    expect(screen.getByRole("button", { name: messages.logout })).toHaveFocus();
+    expect(screen.getAllByRole("tooltip", { hidden: true })).toHaveLength(1);
+    expect(screen.getByRole("tooltip", { hidden: true })).toHaveTextContent(messages.logout);
   });
 
   it("sets the theme before the application module and does not write storage during startup", () => {
@@ -147,11 +165,13 @@ describe("visual preferences", () => {
     const stylesheet = readFileSync(join(root, "src/styles/global.css"), "utf8");
     expect(html.indexOf("dataset.theme")).toBeGreaterThan(-1);
     expect(html.indexOf("dataset.theme")).toBeLessThan(html.indexOf('src="/src/main.tsx"'));
+    expect(html).toContain('var theme = "light"');
     expect(html).toContain('localStorage.getItem("ide-theme")');
     expect(html).not.toContain("setItem");
+    expect(html).not.toContain("prefers-color-scheme");
     expect(stylesheet).toContain('[data-theme="dark"]');
-    expect(stylesheet).toContain(".icon-button:focus-visible .tooltip");
-    expect(stylesheet).toContain(".frame-collapsed .sidenav .nav-link:focus-visible .tooltip");
+    expect(stylesheet).toContain("position: fixed");
+    expect(stylesheet).toContain("pointer-events: none");
   });
 
   it("collapses the sidebar, keeps navigation and permissions, and restores the choice", async () => {
@@ -164,14 +184,18 @@ describe("visual preferences", () => {
     expect(localStorage.length).toBe(0);
 
     const collapse = screen.getByRole("button", { name: messages.collapseSidebar });
-    collapse.focus();
-    expect(collapse.querySelector("[role='tooltip']")).toHaveTextContent(messages.collapseSidebar);
+    await user.hover(collapse);
+    expect(screen.getByRole("tooltip", { hidden: true })).toHaveTextContent(messages.collapseSidebar);
+    await user.unhover(collapse);
     await user.click(collapse);
     expect(document.querySelector("[data-sidebar]")).toHaveAttribute("data-sidebar", "collapsed");
     expect(document.querySelector(".frame-collapsed")).not.toBeNull();
     expect(localStorage.getItem(sidebarKey)).toBe("collapsed");
     expect(screen.getByRole("link", { name: messages.adminHome })).toHaveClass("nav-link", "active");
-    await user.click(screen.getByRole("link", { name: messages.connections }));
+    const connections = screen.getByRole("link", { name: messages.connections });
+    await user.hover(connections);
+    expect(screen.getByRole("tooltip", { hidden: true })).toHaveTextContent(messages.connections);
+    await user.click(connections);
     expect(await screen.findByRole("heading", { name: messages.connectionsTitle })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: messages.connections })).toHaveClass("active");
     first.unmount();

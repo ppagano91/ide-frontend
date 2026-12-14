@@ -1,7 +1,7 @@
 export const themeKey = "ide-theme";
 export const sidebarKey = "ide-sidebar";
 
-export type ThemeChoice = "light" | "dark" | "system";
+export type ThemeChoice = "light" | "dark";
 export type SidebarChoice = "expanded" | "collapsed";
 
 function read(key: string): string | null {
@@ -22,7 +22,7 @@ function write(key: string, value: string): void {
 
 export function readThemeChoice(): ThemeChoice | null {
   const value = read(themeKey);
-  if (value === "light" || value === "dark" || value === "system") {
+  if (value === "light" || value === "dark") {
     return value;
   }
   return null;

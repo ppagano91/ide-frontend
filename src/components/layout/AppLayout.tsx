@@ -8,6 +8,7 @@ import { useMediaQuery } from "../../preferences/media.ts";
 import { readSidebarChoice, writeSidebarChoice, type SidebarChoice } from "../../preferences/storage.ts";
 import { IconButton } from "../IconButton.tsx";
 import { ThemeControl } from "../ThemeControl.tsx";
+import { useTooltip } from "../use-tooltip.tsx";
 import { SessionBar } from "./SessionBar.tsx";
 
 type IconComponent = ComponentType<{ "aria-hidden": "true"; size: number }>;
@@ -46,6 +47,40 @@ const items: NavItem[] = [
 ];
 
 const narrowQuery = "(max-width: 760px)";
+
+function SideLink({
+  item,
+  collapsed,
+  onNavigate,
+}: {
+  item: NavItem;
+  collapsed: boolean;
+  onNavigate: () => void;
+}) {
+  const tip = useTooltip<HTMLAnchorElement>(item.label);
+  const Icon = item.icon;
+  return (
+    <>
+      <NavLink
+        ref={collapsed ? tip.ref : undefined}
+        to={item.to}
+        end={item.end}
+        className={({ isActive }) => (isActive ? "nav-link active" : "nav-link")}
+        aria-label={item.label}
+        onClick={onNavigate}
+        onPointerDown={collapsed ? tip.onPointerDown : undefined}
+        onMouseEnter={collapsed ? tip.onMouseEnter : undefined}
+        onMouseLeave={collapsed ? tip.onMouseLeave : undefined}
+        onFocus={collapsed ? tip.onFocus : undefined}
+        onBlur={collapsed ? tip.onBlur : undefined}
+      >
+        <Icon aria-hidden="true" size={18} />
+        <span className={collapsed ? "sr-only" : undefined}>{item.label}</span>
+      </NavLink>
+      {collapsed ? tip.tooltip : null}
+    </>
+  );
+}
 
 export function AdminLayout() {
   const { permissions } = useAuth();
@@ -117,29 +152,18 @@ export function AdminLayout() {
           aria-label={text("mainNavigation")}
           hidden={narrow && !drawerOpen}
         >
-          {visible.map((item) => {
-            const Icon = item.icon;
-            return (
-              <NavLink
-                key={item.to}
-                to={item.to}
-                end={item.end}
-                className={({ isActive }) => (isActive ? "nav-link active" : "nav-link")}
-                aria-label={item.label}
-                onClick={() => {
-                  if (narrow) {
-                    setDrawerOpen(false);
-                  }
-                }}
-              >
-                <Icon aria-hidden="true" size={18} />
-                <span className={collapsed ? "sr-only" : undefined}>{item.label}</span>
-                <span className="tooltip" role="tooltip" aria-hidden="true">
-                  {item.label}
-                </span>
-              </NavLink>
-            );
-          })}
+          {visible.map((item) => (
+            <SideLink
+              key={item.to}
+              item={item}
+              collapsed={collapsed}
+              onNavigate={() => {
+                if (narrow) {
+                  setDrawerOpen(false);
+                }
+              }}
+            />
+          ))}
         </nav>
         <main id="contenido" className="content admin-content">
           <Outlet />

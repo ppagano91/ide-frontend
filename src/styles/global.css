@@ -122,19 +122,10 @@ code {
 }
 
 .brand-row,
-.header-tools,
-.theme-control {
+.header-tools {
   display: flex;
   align-items: center;
   gap: 12px;
-}
-
-.theme-control {
-  gap: 4px;
-  margin: 0;
-  padding: 0;
-  border: 0;
-  min-inline-size: 0;
 }
 
 .brand {
@@ -463,12 +454,10 @@ tbody tr:last-child td {
 }
 
 .tooltip {
-  position: absolute;
-  z-index: 6;
-  bottom: calc(100% + 6px);
-  left: 50%;
-  transform: translateX(-50%);
-  max-width: 240px;
+  position: fixed;
+  z-index: 40;
+  width: max-content;
+  max-width: min(240px, calc(100vw - 16px));
   padding: 4px 8px;
   border-radius: 6px;
   background: var(--tooltip-bg);
@@ -476,25 +465,7 @@ tbody tr:last-child td {
   font-size: 0.8rem;
   font-weight: 650;
   line-height: 1.3;
-  white-space: nowrap;
-  opacity: 0;
   pointer-events: none;
-}
-
-.icon-button:hover .tooltip,
-.icon-button:focus-visible .tooltip,
-.icon-button:focus-within .tooltip,
-.frame-collapsed .sidenav .nav-link:hover .tooltip,
-.frame-collapsed .sidenav .nav-link:focus-visible .tooltip {
-  opacity: 1;
-}
-
-.sidenav .nav-link .tooltip {
-  display: none;
-}
-
-.frame-collapsed .sidenav .nav-link .tooltip {
-  display: block;
 }
 
 .gate-stack {
