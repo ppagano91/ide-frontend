@@ -2,6 +2,7 @@ import { Eye, Plus } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { Link, useLocation } from "react-router";
 import { IconLink } from "../../components/IconButton.tsx";
+import { useToasts } from "../../components/toast-context.ts";
 import { text } from "../../i18n/messages.ts";
 import { formatTimestamp, pageRange } from "../../i18n/format.ts";
 import { ApiError, asApiError, isAbortError } from "../../services/api/errors.ts";
@@ -17,12 +18,12 @@ import {
 export function ConnectionsPage() {
   const { callApi } = useAuth();
   const location = useLocation();
+  const toasts = useToasts();
   const [offset, setOffset] = useState(0);
   const [reloadKey, setReloadKey] = useState(0);
   const [page, setPage] = useState<DataSourcePage | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<ApiError | null>(null);
-  const notice = location.state === "deleted" ? text("connectionDeleted") : null;
 
   const load = useCallback(
     async (nextOffset: number, signal: AbortSignal) => {
@@ -50,6 +51,12 @@ export function ConnectionsPage() {
   );
 
   useEffect(() => {
+    if (location.state === "deleted") {
+      toasts.success(text("connectionDeleted"));
+    }
+  }, [location.state, toasts]);
+
+  useEffect(() => {
     const controller = new AbortController();
     // oxlint-disable-next-line react/set-state-in-effect
     void load(offset, controller.signal);
@@ -68,11 +75,6 @@ export function ConnectionsPage() {
           {text("registerConnection")}
         </Link>
       </div>
-      {notice ? (
-        <p className="notice" role="status">
-          {notice}
-        </p>
-      ) : null}
       {error ? (
         <div className="panel">
           <p className="alert" role="alert">

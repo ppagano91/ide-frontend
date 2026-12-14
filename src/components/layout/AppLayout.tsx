@@ -8,6 +8,7 @@ import { useMediaQuery } from "../../preferences/media.ts";
 import { readSidebarChoice, writeSidebarChoice, type SidebarChoice } from "../../preferences/storage.ts";
 import { IconButton } from "../IconButton.tsx";
 import { ThemeControl } from "../ThemeControl.tsx";
+import { ToastProvider } from "../ToastProvider.tsx";
 import { useTooltip } from "../use-tooltip.tsx";
 import { SessionBar } from "./SessionBar.tsx";
 
@@ -100,6 +101,7 @@ export function AdminLayout() {
       : text("collapseSidebar");
 
   return (
+    <ToastProvider>
     <div className="shell">
       <a className="skip" href="#contenido">
         {text("skipToContent")}
@@ -170,5 +172,6 @@ export function AdminLayout() {
         </main>
       </div>
     </div>
+    </ToastProvider>
   );
 }

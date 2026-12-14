@@ -2,7 +2,9 @@ import { Pencil } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { useSearchParams } from "react-router";
 import { ConfirmDialog } from "../../components/ConfirmDialog.tsx";
+import { HeaderHint } from "../../components/HeaderHint.tsx";
 import { IconButton } from "../../components/IconButton.tsx";
+import { useToasts } from "../../components/toast-context.ts";
 import { text, type MessageKey } from "../../i18n/messages.ts";
 import { asApiError, isAbortError } from "../../services/api/errors.ts";
 import { describeResourceError } from "../auth/error-text.ts";
@@ -104,18 +106,27 @@ function ColumnTable({
           <caption className="sr-only">{text("columnsTitle")}</caption>
           <thead>
             <tr>
-              <th scope="col">{text("postgresName")}</th>
-              <th scope="col">{text("dataType")}</th>
-              <th scope="col">{text("ordinal")}</th>
-              <th scope="col">{text("inPrimaryKey")}</th>
-              <th scope="col">{text("geometries")}</th>
-              <th scope="col">{text("displayOrder")}</th>
-              <th scope="col">{text("displayNames")}</th>
-              <th scope="col">{text("visibility")}</th>
-              <th scope="col">{text("editable")}</th>
-              <th scope="col">{text("requiredField")}</th>
-              <th scope="col">{text("primaryGeometry")}</th>
-              <th scope="col">{text("configureColumn")}</th>
+              <th scope="col">
+                <HeaderHint label={text("columnHeader")} description={text("postgresName")} />
+              </th>
+              <th scope="col">
+                <HeaderHint label={text("typeHeader")} description={text("dataType")} />
+              </th>
+              <th scope="col">
+                <HeaderHint label={text("pkHeader")} description={text("inPrimaryKey")} />
+              </th>
+              <th scope="col">
+                <HeaderHint label={text("geometryHeader")} description={text("geometryColumn")} />
+              </th>
+              <th scope="col">
+                <HeaderHint label={text("visibleHeader")} description={text("visibility")} />
+              </th>
+              <th scope="col">
+                <HeaderHint label={text("orderHeader")} description={text("displayOrder")} />
+              </th>
+              <th scope="col" className="actions-col">
+                {text("actionsColumn")}
+              </th>
             </tr>
           </thead>
           <tbody>
@@ -123,16 +134,11 @@ function ColumnTable({
               <tr key={column.name}>
                 <th scope="row">{column.name}</th>
                 <td>{column.dataType}</td>
-                <td>{column.ordinal}</td>
                 <td>{column.inPrimaryKey ? text("yes") : text("no")}</td>
-                <td>{column.geometry ? text("geometryColumn") : text("notGeometry")}</td>
-                <td>{column.displayOrder ?? text("unspecified")}</td>
-                <td>{labelsText(column.displayNames)}</td>
+                <td>{column.geometry ? text("yes") : text("no")}</td>
                 <td>{column.isVisible ? text("yes") : text("no")}</td>
-                <td>{column.isEditable ? text("yes") : text("no")}</td>
-                <td>{requiredText(column.isRequired)}</td>
-                <td>{column.isPrimaryGeometry ? text("yes") : text("no")}</td>
-                <td>
+                <td>{column.displayOrder ?? text("unspecified")}</td>
+                <td className="actions-col">
                   <IconButton label={text("configureColumn")} onClick={() => onChoose(column.name)}>
                     <Pencil aria-hidden="true" size={18} />
                   </IconButton>
@@ -164,16 +170,13 @@ function ColumnForm({
   const [language, setLanguage] = useState("");
   const [label, setLabel] = useState("");
   const [problem, setProblem] = useState<MessageKey | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  const toasts = useToasts();
   const blocked =
     !column.isPrimaryGeometry && columns.some((item) => item.name !== column.name && item.isPrimaryGeometry);
 
   async function save(event: FormEvent) {
     event.preventDefault();
-    setNotice(null);
-    setError(null);
     const merged = withPending(draft, language, label);
     if (!merged.ok) {
       setProblem(merged.problem);
@@ -189,7 +192,7 @@ function ColumnForm({
     setLabel("");
     if (result.body === null) {
       setProblem(null);
-      setNotice(text("columnUnchanged"));
+      toasts.success(text("columnUnchanged"));
       return;
     }
     setPending(true);
@@ -204,12 +207,12 @@ function ColumnForm({
       onSaved(saved);
       setDraft(draftFrom(saved));
       setProblem(null);
-      setNotice(text("columnSaved"));
+      toasts.success(text("columnSaved"));
     } catch (caught) {
       if (isAbortError(caught)) {
         return;
       }
-      setError(describeResourceError(asApiError(caught)));
+      toasts.error(describeResourceError(asApiError(caught)));
     } finally {
       setPending(false);
     }
@@ -245,16 +248,6 @@ function ColumnForm({
       {problem ? (
         <p className="alert" role="alert">
           {text(problem)}
-        </p>
-      ) : null}
-      {error ? (
-        <p className="alert" role="alert">
-          {error}
-        </p>
-      ) : null}
-      {notice ? (
-        <p className="notice" role="status">
-          {notice}
         </p>
       ) : null}
       <label className="field" htmlFor="column-order">
@@ -387,10 +380,9 @@ function SpatialConfig({
   const { callApi } = useAuth();
   const [value, setValue] = useState(resource.displaySrid === null ? "" : String(resource.displaySrid));
   const [problem, setProblem] = useState<MessageKey | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const [clearing, setClearing] = useState(false);
+  const toasts = useToasts();
   const origins = columns.flatMap((column) => {
     const geometry = column.geometry;
     if (geometry === null) {
@@ -402,8 +394,6 @@ function SpatialConfig({
 
   async function save(event: FormEvent) {
     event.preventDefault();
-    setNotice(null);
-    setError(null);
     const change = displaySridChange(resource.displaySrid, value);
     if (!change.ok) {
       setProblem(change.problem);
@@ -411,7 +401,7 @@ function SpatialConfig({
     }
     if (change.body === null) {
       setProblem(null);
-      setNotice(text("displaySridUnchanged"));
+      toasts.success(text("displaySridUnchanged"));
       return;
     }
     await send(change.body, "displaySridSaved");
@@ -421,7 +411,7 @@ function SpatialConfig({
     const body = clearDisplaySridBody(resource.displaySrid);
     if (body === null) {
       setClearing(false);
-      setNotice(text("displaySridUnchanged"));
+      toasts.success(text("displaySridUnchanged"));
       return;
     }
     await send(body, "displaySridCleared");
@@ -437,10 +427,10 @@ function SpatialConfig({
       );
       onResource(saved);
       setValue(saved.displaySrid === null ? "" : String(saved.displaySrid));
-      setNotice(text(noticeKey));
+      toasts.success(text(noticeKey));
     } catch (caught) {
       if (!isAbortError(caught)) {
-        setError(describeResourceError(asApiError(caught)));
+        toasts.error(describeResourceError(asApiError(caught)));
       }
     } finally {
       setPending(false);
@@ -459,16 +449,6 @@ function SpatialConfig({
       {problem ? (
         <p className="alert" role="alert">
           {text(problem)}
-        </p>
-      ) : null}
-      {error ? (
-        <p className="alert" role="alert">
-          {error}
-        </p>
-      ) : null}
-      {notice ? (
-        <p className="notice" role="status">
-          {notice}
         </p>
       ) : null}
       <label className="field" htmlFor="display-srid">
@@ -540,18 +520,3 @@ function withPending(
   return { ok: true, draft: { ...draft, displayNames: { ...draft.displayNames, [code]: value } } };
 }
 
-function labelsText(labels: Record<string, string> | null): string {
-  if (!labels || Object.keys(labels).length === 0) {
-    return text("unspecified");
-  }
-  return Object.entries(labels)
-    .map(([language, label]) => `${language}: ${label}`)
-    .join(", ");
-}
-
-function requiredText(value: boolean | null): string {
-  if (value === null) {
-    return text("requiredUnset");
-  }
-  return value ? text("yes") : text("no");
-}

@@ -1,8 +1,10 @@
-import { Eye, Plus, RefreshCw } from "lucide-react";
+import { Eye, Plus, RefreshCw, Search } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { ConfirmDialog } from "../../components/ConfirmDialog.tsx";
 import { IconButton, IconLink } from "../../components/IconButton.tsx";
+import { StatusBadge } from "../../components/StatusBadge.tsx";
+import { useToasts } from "../../components/toast-context.ts";
 import { pageRange } from "../../i18n/format.ts";
 import { text } from "../../i18n/messages.ts";
 import { ApiError, asApiError, isAbortError } from "../../services/api/errors.ts";
@@ -72,7 +74,7 @@ export function ResourcesPage() {
   const [indexError, setIndexError] = useState<ApiError | null>(null);
   const [pendingObject, setPendingObject] = useState<string | null>(null);
   const [registering, setRegistering] = useState(false);
-  const [registerError, setRegisterError] = useState<ApiError | null>(null);
+  const toasts = useToasts();
 
   const selected = sources?.find((source) => source.id === sourceId) ?? null;
 
@@ -325,7 +327,6 @@ export function ResourcesPage() {
       return;
     }
     setRegistering(true);
-    setRegisterError(null);
     try {
       const created = parseRegisteredResource(
         await callApi({
@@ -351,7 +352,7 @@ export function ResourcesPage() {
       );
     } catch (caught) {
       if (!isAbortError(caught)) {
-        setRegisterError(asApiError(caught));
+        toasts.error(describeResourceError(asApiError(caught)));
       }
     } finally {
       setRegistering(false);
@@ -393,16 +394,56 @@ export function ResourcesPage() {
   return (
     <section className="panel">
       <ResourceNav params={params} section={section} />
-      <div className="toolbar">
-        <div>
-          <p>{text("discoveryIntro")}</p>
-        </div>
+      <p>{text("discoveryIntro")}</p>
+      <div className="filter-bar">
+        <label className="field" htmlFor="resource-source">
+          {text("connectionLabel")}
+          <select
+            id="resource-source"
+            value={selected ? String(selected.id) : ""}
+            disabled={!sources}
+            onChange={(event) => chooseSource(event.target.value)}
+          >
+            <option value="">{text("chooseConnection")}</option>
+            {activeSources.map((source) => (
+              <option key={source.id} value={source.id}>
+                {source.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="field" htmlFor="resource-schema">
+          {text("schemaName")}
+          <select
+            id="resource-schema"
+            value={schemaName ?? ""}
+            disabled={!selected?.isActive || !schemas}
+            onChange={(event) => chooseSchema(event.target.value)}
+          >
+            <option value="">{text("chooseSchema")}</option>
+            {schemas?.items.map((name) => (
+              <option key={name} value={name}>
+                {name}
+              </option>
+            ))}
+          </select>
+        </label>
         <IconButton
           label={text("refresh")}
           onClick={() => {
             setSourcesLoading(true);
             setSourcesError(null);
             setSourceReload((current) => current + 1);
+            if (selected?.isActive) {
+              setSchemasLoading(true);
+              setSchemasError(null);
+              setSchemaReload((current) => current + 1);
+            }
+            if (schemaName) {
+              setRelationsLoading(true);
+              setRelationsError(null);
+              setRelationReload((current) => current + 1);
+            }
           }}
         >
           <RefreshCw aria-hidden="true" size={18} />
@@ -416,23 +457,6 @@ export function ResourcesPage() {
       {sourcesLoading ? <p role="status">{text("connectionsLoading")}</p> : null}
       {!sourcesLoading && sources && activeSources.length === 0 ? (
         <p className="pending">{text("noActiveConnections")}</p>
-      ) : null}
-      {sources ? (
-        <label className="field" htmlFor="resource-source">
-          {text("chooseConnection")}
-          <select
-            id="resource-source"
-            value={selected ? String(selected.id) : ""}
-            onChange={(event) => chooseSource(event.target.value)}
-          >
-            <option value="">{text("chooseConnection")}</option>
-            {activeSources.map((source) => (
-              <option key={source.id} value={source.id}>
-                {source.name}
-              </option>
-            ))}
-          </select>
-        </label>
       ) : null}
       {selected && !selected.isActive ? (
         <p className="alert" role="alert">
@@ -454,35 +478,6 @@ export function ResourcesPage() {
           ) : null}
           {(schemasLoading || schemas === null) && !schemasError ? (
             <p role="status">{text("schemasLoading")}</p>
-          ) : null}
-          {schemas ? (
-            <div className="toolbar">
-              <label className="field" htmlFor="resource-schema">
-                {text("chooseSchema")}
-                <select
-                  id="resource-schema"
-                  value={schemaName ?? ""}
-                  onChange={(event) => chooseSchema(event.target.value)}
-                >
-                  <option value="">{text("chooseSchema")}</option>
-                  {schemas.items.map((name) => (
-                    <option key={name} value={name}>
-                      {name}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <IconButton
-                label={text("refresh")}
-                onClick={() => {
-                  setSchemasLoading(true);
-                  setSchemasError(null);
-                  setSchemaReload((current) => current + 1);
-                }}
-              >
-                <RefreshCw aria-hidden="true" size={18} />
-              </IconButton>
-            </div>
           ) : null}
           {!schemasLoading && schemas && schemas.total === 0 ? (
             <p className="pending">{text("visibleSchemasEmpty")}</p>
@@ -507,19 +502,7 @@ export function ResourcesPage() {
 
       {selected?.isActive && schemaName && !objectName ? (
         <section className="panel">
-          <div className="toolbar">
-            <h2>{text("relationsTitle")}</h2>
-            <IconButton
-              label={text("refresh")}
-              onClick={() => {
-                setRelationsLoading(true);
-                setRelationsError(null);
-                setRelationReload((current) => current + 1);
-              }}
-            >
-              <RefreshCw aria-hidden="true" size={18} />
-            </IconButton>
-          </div>
+          <h2>{text("relationsTitle")}</h2>
           {relationsError ? (
             <p className="alert" role="alert">
               {describeError(relationsError)}
@@ -549,7 +532,9 @@ export function ResourcesPage() {
                     <th scope="col">{text("schemaName")}</th>
                     <th scope="col">{text("objectType")}</th>
                     {canManage ? <th scope="col">{text("registrationStatus")}</th> : null}
-                    <th scope="col">{text("inspectStructure")}</th>
+                    <th scope="col" className="actions-col">
+                      {text("actionsColumn")}
+                    </th>
                   </tr>
                 </thead>
                 <tbody>
@@ -569,34 +554,36 @@ export function ResourcesPage() {
                         {canManage ? (
                           <td>
                             {registeredId !== null ? (
-                              <>
-                                <span className="badge active">{text("alreadyRegistered")}</span>{" "}
-                                <IconLink label={text("viewRegistered")} to={registeredLink(params, registeredId)}>
-                                  <Eye aria-hidden="true" size={18} />
-                                </IconLink>
-                              </>
+                              <StatusBadge tone="ok">{text("alreadyRegistered")}</StatusBadge>
                             ) : registrationReady ? (
-                              <>
-                                <span className="badge">{text("notRegistered")}</span>{" "}
-                                <IconButton
-                                  label={text("registerResource")}
-                                  onClick={() => {
-                                    setRegisterError(null);
-                                    setPendingObject(relation.objectName);
-                                  }}
-                                >
-                                  <Plus aria-hidden="true" size={18} />
-                                </IconButton>
-                              </>
+                              <StatusBadge tone="muted">{text("notRegistered")}</StatusBadge>
                             ) : (
                               text("registrationLoading")
                             )}
                           </td>
                         ) : null}
-                        <td>
-                          <IconButton label={text("inspectStructure")} onClick={() => chooseObject(relation.objectName)}>
-                            <Eye aria-hidden="true" size={18} />
-                          </IconButton>
+                        <td className="actions-col">
+                          <div className="actions">
+                            {canManage && registeredId !== null ? (
+                              <IconLink label={text("viewRegistered")} to={registeredLink(params, registeredId)}>
+                                <Eye aria-hidden="true" size={18} />
+                              </IconLink>
+                            ) : null}
+                            {canManage && registeredId === null && registrationReady ? (
+                              <IconButton
+                                label={text("registerResource")}
+                                onClick={() => setPendingObject(relation.objectName)}
+                              >
+                                <Plus aria-hidden="true" size={18} />
+                              </IconButton>
+                            ) : null}
+                            <IconButton
+                              label={text("inspectStructure")}
+                              onClick={() => chooseObject(relation.objectName)}
+                            >
+                              <Search aria-hidden="true" size={18} />
+                            </IconButton>
+                          </div>
                         </td>
                       </tr>
                     );
@@ -623,11 +610,6 @@ export function ResourcesPage() {
         </section>
       ) : null}
 
-      {registerError ? (
-        <p className="alert" role="alert">
-          {describeResourceError(registerError)}
-        </p>
-      ) : null}
       {pendingObject ? (
         <ConfirmDialog
           title={text("registerTitle")}
@@ -653,10 +635,7 @@ export function ResourcesPage() {
                 ready={registrationReady}
                 registeredId={lookupRegistration(registrationReady, registeredIndex, schemaName, objectName)}
                 params={params}
-                onRegister={() => {
-                  setRegisterError(null);
-                  setPendingObject(objectName);
-                }}
+                onRegister={() => setPendingObject(objectName)}
               />
               <button type="button" className="button secondary" onClick={() => chooseSchema(schemaName)}>
                 {text("backToRelations")}

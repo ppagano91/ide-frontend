@@ -168,8 +168,10 @@ describe("resource discovery", () => {
     });
     const user = userEvent.setup();
     renderAt("/admin/recursos");
-    await user.selectOptions(await screen.findByLabelText(messages.chooseConnection), "7");
-    await user.selectOptions(await screen.findByLabelText(messages.chooseSchema), "gis");
+    await screen.findByRole("option", { name: "catastro" });
+    await user.selectOptions(screen.getByLabelText(messages.connectionLabel), "7");
+    await screen.findByRole("option", { name: "gis" });
+    await user.selectOptions(screen.getByLabelText(messages.schemaName), "gis");
     expect(await screen.findByRole("rowheader", { name: "parcelas" })).toBeInTheDocument();
     expect(screen.getByRole("rowheader", { name: "resumen" })).toBeInTheDocument();
     expect(screen.getByText(messages.objectTypeTable)).toBeInTheDocument();
@@ -257,7 +259,8 @@ describe("resource discovery", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent(messages.sourceInactive);
     expect(calls(fetchMock).some((call) => call.url.includes("/schemas"))).toBe(false);
     const user = userEvent.setup();
-    await user.selectOptions(screen.getByLabelText(messages.chooseConnection), "8");
+    await screen.findByRole("option", { name: "activa" });
+    await user.selectOptions(screen.getByLabelText(messages.connectionLabel), "8");
     expect(await screen.findByText(messages.visibleSchemasEmpty)).toBeInTheDocument();
   });
 
@@ -294,5 +297,42 @@ describe("resource discovery", () => {
     expect(await screen.findByRole("heading", { name: messages.loginTitle })).toBeInTheDocument();
     expect(navigateTo).not.toHaveBeenCalled();
     expect(calls(forbidden).some((call) => call.method !== "GET")).toBe(false);
+  });
+
+  it("resets the schema when the connection changes", async () => {
+    installFetch({
+      permissions: ["data_sources:manage", "data_resources:discover"],
+      handler: (url) => {
+        if (url.includes("/api/v1/data-sources?")) {
+          return jsonResponse({
+            items: [source(), source(true, 8, "hidrografia")],
+            limit: 100,
+            offset: 0,
+            total: 2,
+          });
+        }
+        if (url.includes("/data-sources/7/schemas")) {
+          return jsonResponse({ items: ["gis"], limit: 50, offset: 0, total: 1 });
+        }
+        if (url.includes("/data-sources/8/schemas")) {
+          return jsonResponse({ items: ["app"], limit: 50, offset: 0, total: 1 });
+        }
+        if (url.includes("/resources?")) {
+          return jsonResponse({ items: [], limit: 50, offset: 0, total: 0 });
+        }
+        throw new Error(`unexpected ${url}`);
+      },
+    });
+    const user = userEvent.setup();
+    renderAt("/admin/recursos");
+    await screen.findByRole("option", { name: "catastro" });
+    await user.selectOptions(screen.getByLabelText(messages.connectionLabel), "7");
+    await screen.findByRole("option", { name: "gis" });
+    await user.selectOptions(screen.getByLabelText(messages.schemaName), "gis");
+    expect(screen.getByLabelText(messages.schemaName)).toHaveValue("gis");
+    await user.selectOptions(screen.getByLabelText(messages.connectionLabel), "8");
+    expect(screen.getByLabelText(messages.schemaName)).toHaveValue("");
+    expect(await screen.findByRole("option", { name: "app" })).toBeInTheDocument();
+    expect(screen.queryByRole("option", { name: "gis" })).not.toBeInTheDocument();
   });
 });

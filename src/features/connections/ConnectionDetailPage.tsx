@@ -1,8 +1,9 @@
-import { Plug, Power, Trash2 } from "lucide-react";
+import { Plug, Power, PowerOff, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router";
 import { ConfirmDialog } from "../../components/ConfirmDialog.tsx";
 import { IconButton } from "../../components/IconButton.tsx";
+import { useToasts } from "../../components/toast-context.ts";
 import { formatTimestamp } from "../../i18n/format.ts";
 import { text, type MessageKey } from "../../i18n/messages.ts";
 import { ApiError, asApiError, isAbortError } from "../../services/api/errors.ts";
@@ -28,12 +29,10 @@ export function ConnectionDetailPage() {
   const navigate = useNavigate();
   const location = useLocation();
   const { callApi } = useAuth();
+  const toasts = useToasts();
   const [source, setSource] = useState<DataSource | null>(null);
   const [loading, setLoading] = useState(id !== null);
   const [error, setError] = useState<ApiError | null>(null);
-  const [notice, setNotice] = useState<string | null>(
-    location.state === "created" ? text("connectionCreated") : null,
-  );
   const [report, setReport] = useState<ConnectivityReport | null>(null);
   const [busy, setBusy] = useState<Busy | null>(null);
   const [confirm, setConfirm] = useState<ConfirmKind | null>(null);
@@ -70,6 +69,12 @@ export function ConnectionDetailPage() {
   );
 
   useEffect(() => {
+    if (location.state === "created") {
+      toasts.success(text("connectionCreated"));
+    }
+  }, [location.state, toasts]);
+
+  useEffect(() => {
     if (id === null) {
       return;
     }
@@ -81,8 +86,6 @@ export function ConnectionDetailPage() {
 
   async function run(kind: Busy, action: () => Promise<void>) {
     setBusy(kind);
-    setError(null);
-    setNotice(null);
     try {
       await action();
     } catch (caught) {
@@ -91,7 +94,7 @@ export function ConnectionDetailPage() {
       }
       const apiError = asApiError(caught);
       if (apiError.kind !== "unauthorized") {
-        setError(apiError);
+        toasts.error(describeError(apiError));
       }
     } finally {
       setBusy(null);
@@ -105,8 +108,7 @@ export function ConnectionDetailPage() {
     }
     const changes = updatePayload(source, submission.draft);
     if (!changes) {
-      setNotice(text("noChanges"));
-      setError(null);
+      toasts.success(text("noChanges"));
       return;
     }
     const wasActive = source.isActive;
@@ -119,7 +121,7 @@ export function ConnectionDetailPage() {
         }),
       );
       setSource(saved);
-      setNotice(text(wasActive && !saved.isActive ? "connectionDeactivated" : "connectionSaved"));
+      toasts.success(text(wasActive && !saved.isActive ? "connectionDeactivated" : "connectionSaved"));
     });
   }
 
@@ -141,11 +143,6 @@ export function ConnectionDetailPage() {
         <Link to="/admin/conexiones">{text("backToConnections")}</Link>
       </p>
       <h1>{source ? source.name : text("connectionsTitle")}</h1>
-      {notice ? (
-        <p className="notice" role="status">
-          {notice}
-        </p>
-      ) : null}
       {error ? (
         <div className="panel">
           <p className="alert" role="alert">
@@ -242,7 +239,7 @@ export function ConnectionDetailPage() {
                   disabled={busy !== null}
                   onClick={() => setConfirm("deactivate")}
                 >
-                  <Power aria-hidden="true" size={18} />
+                  <PowerOff aria-hidden="true" size={18} />
                 </IconButton>
               ) : (
                 <IconButton
@@ -271,7 +268,7 @@ export function ConnectionDetailPage() {
                       }),
                     );
                     setSource(saved);
-                    setNotice(text("connectionSaved"));
+                    toasts.success(text("connectionSaved"));
                   })
                 }
               />
@@ -293,7 +290,7 @@ export function ConnectionDetailPage() {
                       }),
                     );
                     setSource(saved);
-                    setNotice(text("connectionSaved"));
+                    toasts.success(text("connectionSaved"));
                   })
                 }
               />
@@ -362,7 +359,7 @@ export function ConnectionDetailPage() {
                     );
                     setCredential("");
                     setSource(saved);
-                    setNotice(text("connectionDeactivated"));
+                    toasts.success(text("connectionDeactivated"));
                   })
                 }
               />

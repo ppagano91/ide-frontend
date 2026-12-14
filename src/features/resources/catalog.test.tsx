@@ -272,6 +272,44 @@ describe("resource catalog", () => {
     expect(calls(fetchMock).some((call) => call.url.includes("/records"))).toBe(false);
   });
 
+  it("cancels registration without calling the catalog", async () => {
+    const fetchMock = installFetch({
+      permissions: both,
+      handler: (url, init) => {
+        const method = init?.method ?? "GET";
+        if (url.includes("/api/v1/data-sources?")) {
+          return jsonResponse({ items: [source()], limit: 100, offset: 0, total: 1 });
+        }
+        if (url.includes("/schemas?")) {
+          return jsonResponse({ items: ["gis"], limit: 50, offset: 0, total: 1 });
+        }
+        if (url.includes("/resources?")) {
+          return jsonResponse({
+            items: [{ schema_name: "gis", object_name: "parcelas", object_type: "TABLE" }],
+            limit: 50,
+            offset: 0,
+            total: 1,
+          });
+        }
+        if (method !== "GET") {
+          throw new Error(`unexpected ${method}`);
+        }
+        return jsonResponse({ items: [], limit: 50, offset: 0, total: 0 });
+      },
+    });
+    const user = userEvent.setup();
+    renderAt("/admin/recursos?source=7&schema=gis");
+    const row = (await screen.findByRole("rowheader", { name: "parcelas" })).closest("tr");
+    if (!row) {
+      throw new Error("Missing relation row.");
+    }
+    await user.click(within(row).getByRole("button", { name: messages.registerResource }));
+    expect(screen.getByRole("alertdialog", { name: messages.registerTitle })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: messages.cancel }));
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+    expect(calls(fetchMock).some((call) => call.method !== "GET")).toBe(false);
+  });
+
   it("shows a duplicate registration without retrying it", async () => {
     const fetchMock = installFetch({
       permissions: both,
@@ -333,7 +371,8 @@ describe("resource catalog", () => {
     expect(screen.getByText(messages.resourceInactiveState)).toBeInTheDocument();
     expect(screen.getByText(messages.validationValid)).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: messages.viewRegistered }));
-    expect(await screen.findByRole("heading", { name: messages.resourceDetailTitle })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "parcelas" })).toBeInTheDocument();
+    expect(screen.getByText(messages.resourceDetailTitle)).toBeInTheDocument();
     expect(screen.getByText(messages.columnsNeedDiscover)).toBeInTheDocument();
   });
 
@@ -378,6 +417,7 @@ describe("resource catalog", () => {
     });
     const user = userEvent.setup();
     renderAt("/admin/recursos?section=registered&resource=15");
+    expect(screen.queryByRole("button", { name: messages.deactivateResource })).not.toBeInTheDocument();
     await user.click(await screen.findByRole("button", { name: messages.activateResource }));
     await user.click(screen.getByRole("button", { name: messages.confirmActivate }));
     expect(await screen.findByText(messages.resourceActivatedNotice)).toBeInTheDocument();
@@ -412,6 +452,9 @@ describe("resource catalog", () => {
     });
     const user = userEvent.setup();
     renderAt("/admin/recursos?section=registered&resource=15");
+    expect(await screen.findByText(messages.columnHeader)).toBeInTheDocument();
+    expect(screen.getByText(messages.pkHeader)).toBeInTheDocument();
+    expect(screen.getByText(messages.orderHeader)).toBeInTheDocument();
     const row = (await screen.findByRole("rowheader", { name: "nombre" })).closest("tr");
     if (!row) {
       throw new Error("Missing column row.");

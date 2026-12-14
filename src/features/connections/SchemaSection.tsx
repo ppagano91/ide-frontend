@@ -1,8 +1,9 @@
-import { Power, RefreshCw } from "lucide-react";
+import { Power, PowerOff, RefreshCw } from "lucide-react";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Link } from "react-router";
 import { ConfirmDialog } from "../../components/ConfirmDialog.tsx";
 import { IconButton } from "../../components/IconButton.tsx";
+import { useToasts } from "../../components/toast-context.ts";
 import { text, type MessageKey } from "../../i18n/messages.ts";
 import { ApiError, asApiError, isAbortError } from "../../services/api/errors.ts";
 import { describeError } from "../auth/error-text.ts";
@@ -20,11 +21,11 @@ import {
 
 export function SchemaSection({ source }: { source: DataSource }) {
   const { callApi, permissions } = useAuth();
+  const toasts = useToasts();
   const canDiscover = hasAnyPermission(permissions, [PERMISSIONS.dataResourcesDiscover]);
   const [schemas, setSchemas] = useState<AuthorizedSchema[] | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<ApiError | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
   const [name, setName] = useState("");
   const [nameProblem, setNameProblem] = useState<MessageKey | null>(null);
   const [pending, setPending] = useState(false);
@@ -111,8 +112,6 @@ export function SchemaSection({ source }: { source: DataSource }) {
 
   async function enable(schemaName: string) {
     setPending(true);
-    setError(null);
-    setNotice(null);
     try {
       await callApi({
         method: "PUT",
@@ -120,13 +119,13 @@ export function SchemaSection({ source }: { source: DataSource }) {
         body: { is_enabled: true },
       });
       setName("");
-      setNotice(text("schemaEnabledNotice"));
+      toasts.success(text("schemaEnabledNotice"));
       setReloadKey((current) => current + 1);
       setVisibleReload((current) => current + 1);
     } catch (caught) {
       const apiError = asApiError(caught);
       if (apiError.kind !== "unauthorized") {
-        setError(apiError);
+        toasts.error(describeError(apiError));
       }
     } finally {
       setPending(false);
@@ -144,21 +143,19 @@ export function SchemaSection({ source }: { source: DataSource }) {
 
   async function disable(schemaName: string) {
     setPending(true);
-    setError(null);
-    setNotice(null);
     try {
       await callApi({
         method: "PUT",
         path: authorizedSchemaPath(source.id, schemaName),
         body: { is_enabled: false },
       });
-      setNotice(text("schemaDisabledNotice"));
+      toasts.success(text("schemaDisabledNotice"));
       setReloadKey((current) => current + 1);
       setVisibleReload((current) => current + 1);
     } catch (caught) {
       const apiError = asApiError(caught);
       if (apiError.kind !== "unauthorized") {
-        setError(apiError);
+        toasts.error(describeError(apiError));
       }
     } finally {
       setPending(false);
@@ -185,11 +182,6 @@ export function SchemaSection({ source }: { source: DataSource }) {
           <RefreshCw aria-hidden="true" size={18} />
         </IconButton>
       </div>
-      {notice ? (
-        <p className="notice" role="status">
-          {notice}
-        </p>
-      ) : null}
       {error ? (
         <p className="alert" role="alert">
           {describeError(error)}
@@ -224,7 +216,7 @@ export function SchemaSection({ source }: { source: DataSource }) {
                         disabled={pending}
                         onClick={() => setDisableTarget(schema.schemaName)}
                       >
-                        <Power aria-hidden="true" size={18} />
+                        <PowerOff aria-hidden="true" size={18} />
                       </IconButton>
                     ) : (
                       <IconButton

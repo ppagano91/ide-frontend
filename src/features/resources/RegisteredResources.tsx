@@ -1,8 +1,11 @@
-import { Eye, Plug, Power, RefreshCw } from "lucide-react";
+import { Eye, Plug, Power, PowerOff, RefreshCw } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { useLocation, useSearchParams } from "react-router";
 import { ConfirmDialog } from "../../components/ConfirmDialog.tsx";
 import { IconButton } from "../../components/IconButton.tsx";
+import { StatusBadge } from "../../components/StatusBadge.tsx";
+import { validationTone } from "../../components/validation-tone.ts";
+import { useToasts } from "../../components/toast-context.ts";
 import { formatTimestamp, pageRange } from "../../i18n/format.ts";
 import { messages, text, type MessageKey } from "../../i18n/messages.ts";
 import { ApiError, asApiError, isAbortError } from "../../services/api/errors.ts";
@@ -191,8 +194,11 @@ function ResourceList() {
                 <th scope="col">{text("schemaName")}</th>
                 <th scope="col">{text("objectType")}</th>
                 <th scope="col">{text("connectionLabel")}</th>
+                <th scope="col">{text("connectionStatus")}</th>
                 <th scope="col">{text("validationStatus")}</th>
-                <th scope="col">{text("viewRegistered")}</th>
+                <th scope="col" className="actions-col">
+                  {text("actionsColumn")}
+                </th>
               </tr>
             </thead>
             <tbody>
@@ -207,12 +213,16 @@ function ResourceList() {
                     <td>{label ? text(label) : resource.objectType}</td>
                     <td>{source ? source.name : String(resource.sourceId)}</td>
                     <td>
-                      <span className={resource.isActive ? "badge active" : "badge"}>
+                      <StatusBadge tone={resource.isActive ? "ok" : "muted"}>
                         {resource.isActive ? text("resourceActive") : text("resourceInactiveState")}
-                      </span>{" "}
-                      {status ? text(status) : resource.validationStatus}
+                      </StatusBadge>
                     </td>
                     <td>
+                      <StatusBadge tone={validationTone(resource.validationStatus)}>
+                        {status ? text(status) : resource.validationStatus}
+                      </StatusBadge>
+                    </td>
+                    <td className="actions-col">
                       <IconButton
                         label={text("viewRegistered")}
                         onClick={() =>
@@ -280,11 +290,11 @@ function ResourceDetail({ resourceId }: { resourceId: number }) {
   const [columns, setColumns] = useState<ResourceColumn[] | null>(null);
   const [columnsError, setColumnsError] = useState<ApiError | null>(null);
   const [columnsLoading, setColumnsLoading] = useState(false);
-  const [outcome, setOutcome] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(arrived);
-  const [actionError, setActionError] = useState<ApiError | null>(null);
   const [pending, setPending] = useState(false);
   const [confirm, setConfirm] = useState<"activate" | "deactivate" | null>(null);
+  const [sourceName, setSourceName] = useState<string | null>(null);
+  const toasts = useToasts();
+  const canListSources = hasAnyPermission(permissions, [PERMISSIONS.dataSourcesManage]);
 
   const load = useCallback(
     async (signal: AbortSignal) => {
@@ -354,23 +364,54 @@ function ResourceDetail({ resourceId }: { resourceId: number }) {
     return () => controller.abort();
   }, [callApi, canDiscover, loadedId]);
 
+  useEffect(() => {
+    if (!arrived) {
+      return;
+    }
+    toasts.success(arrived);
+  }, [arrived, toasts]);
+
+  useEffect(() => {
+    if (!canListSources || !resource) {
+      return;
+    }
+    const controller = new AbortController();
+    const sourceId = resource.sourceId;
+    // oxlint-disable-next-line react/set-state-in-effect
+    void (async () => {
+      try {
+        const listed = parseDataSourcePage(
+          await callApi({ path: dataSourcesPath(0, 100), signal: controller.signal }),
+        );
+        if (controller.signal.aborted) {
+          return;
+        }
+        setSourceName(listed.items.find((item) => item.id === sourceId)?.name ?? null);
+      } catch (caught) {
+        if (!controller.signal.aborted && !isAbortError(caught)) {
+          setSourceName(null);
+        }
+      }
+    })();
+    return () => controller.abort();
+  }, [callApi, canListSources, resource]);
+
   async function verify() {
     if (!resource) {
       return;
     }
     setPending(true);
-    setActionError(null);
-    setNotice(null);
     try {
       const verified = parseVerification(
         await callApi({ path: resourceVerifyPath(resource.id), method: "POST" }),
       );
       const { outcome: nextOutcome, ...saved } = verified;
       setResource(saved);
-      setOutcome(nextOutcome);
+      const outcomeKey = outcomeLabel(nextOutcome);
+      toasts.success(`${text("outcomeLabel")}: ${outcomeKey ? text(outcomeKey) : nextOutcome}`);
     } catch (caught) {
       if (!isAbortError(caught)) {
-        setActionError(asApiError(caught));
+        toasts.error(describeResourceError(asApiError(caught)));
       }
     } finally {
       setPending(false);
@@ -382,9 +423,6 @@ function ResourceDetail({ resourceId }: { resourceId: number }) {
       return;
     }
     setPending(true);
-    setActionError(null);
-    setNotice(null);
-    setOutcome(null);
     try {
       const saved = parseRegisteredResource(
         await callApi({
@@ -395,23 +433,21 @@ function ResourceDetail({ resourceId }: { resourceId: number }) {
       );
       setResource(saved);
       setConfirm(null);
-      setNotice(text(active ? "resourceActivatedNotice" : "resourceDeactivatedNotice"));
+      toasts.success(text(active ? "resourceActivatedNotice" : "resourceDeactivatedNotice"));
     } catch (caught) {
       if (!isAbortError(caught)) {
-        setActionError(asApiError(caught));
+        toasts.error(describeResourceError(asApiError(caught)));
       }
     } finally {
       setPending(false);
     }
   }
 
-  const outcomeKey = outcome ? outcomeLabel(outcome) : null;
   const validation = resource ? validationLabel(resource.validationStatus) : null;
 
   return (
     <section className="panel">
       <div className="toolbar">
-        <h2>{text("resourceDetailTitle")}</h2>
         <button
           type="button"
           className="button secondary"
@@ -435,78 +471,61 @@ function ResourceDetail({ resourceId }: { resourceId: number }) {
       {loading ? <p role="status">{text("resourceLoading")}</p> : null}
       {resource ? (
         <>
-          <dl className="facts">
+          <article className="detail-card">
             <div>
-              <dt>{text("connectionLabel")}</dt>
-              <dd>{resource.sourceId}</dd>
-            </div>
-            <div>
-              <dt>{text("schemaName")}</dt>
-              <dd>{resource.schemaName}</dd>
-            </div>
-            <div>
-              <dt>{text("name")}</dt>
-              <dd>{resource.objectName}</dd>
-            </div>
-            <div>
-              <dt>{text("objectType")}</dt>
-              <dd>{typeLabel(resource.objectType)}</dd>
-            </div>
-            <div>
-              <dt>{text("validationStatus")}</dt>
-              <dd>{validation ? text(validation) : resource.validationStatus}</dd>
-            </div>
-            <div>
-              <dt>{text("registrationStatus")}</dt>
-              <dd>
-                <span className={resource.isActive ? "badge active" : "badge"}>
+              <p className="eyebrow">{text("resourceDetailTitle")}</p>
+              <h2>{resource.objectName}</h2>
+              <div className="status-row">
+                <StatusBadge tone={resource.isActive ? "ok" : "muted"}>
                   {resource.isActive ? text("resourceActive") : text("resourceInactiveState")}
-                </span>
-              </dd>
+                </StatusBadge>
+                <StatusBadge tone={validationTone(resource.validationStatus)}>
+                  {validation ? text(validation) : resource.validationStatus}
+                </StatusBadge>
+              </div>
             </div>
-            <div>
-              <dt>{text("lastChecked")}</dt>
-              <dd>{resource.lastCheckedAt ? formatTimestamp(resource.lastCheckedAt) : text("unspecified")}</dd>
-            </div>
-            <div>
-              <dt>{text("lastVerified")}</dt>
-              <dd>{resource.lastVerifiedAt ? formatTimestamp(resource.lastVerifiedAt) : text("unspecified")}</dd>
-            </div>
-          </dl>
+            <dl className="detail-facts">
+              <div>
+                <dt>{text("schemaName")}</dt>
+                <dd>{resource.schemaName}</dd>
+              </div>
+              <div>
+                <dt>{text("objectType")}</dt>
+                <dd>{typeLabel(resource.objectType)}</dd>
+              </div>
+              <div>
+                <dt>{text("connectionLabel")}</dt>
+                <dd>
+                  {sourceName ?? text("unspecified")}
+                  <span className="meta">
+                    {text("connectionId")}: {resource.sourceId}
+                  </span>
+                </dd>
+              </div>
+              <div>
+                <dt>{text("lastChecked")}</dt>
+                <dd>{resource.lastCheckedAt ? formatTimestamp(resource.lastCheckedAt) : text("unspecified")}</dd>
+              </div>
+              <div>
+                <dt>{text("lastVerified")}</dt>
+                <dd>{resource.lastVerifiedAt ? formatTimestamp(resource.lastVerifiedAt) : text("unspecified")}</dd>
+              </div>
+            </dl>
+          </article>
           <p className="hint">{text("verifyResourceHint")}</p>
-          {notice ? (
-            <p className="notice" role="status">
-              {notice}
-            </p>
-          ) : null}
-          {actionError ? (
-            <p className="alert" role="alert">
-              {describeResourceError(actionError)}
-            </p>
-          ) : null}
-          {outcome ? (
-            <p className="notice" role="status">
-              {text("outcomeLabel")}: {outcomeKey ? text(outcomeKey) : outcome}
-            </p>
-          ) : null}
-          <div className="actions">
+          <div className="action-bar">
             <IconButton label={text("verifyResource")} onClick={() => void verify()} disabled={pending}>
               <Plug aria-hidden="true" size={18} />
             </IconButton>
-            <IconButton
-              label={text("activateResource")}
-              onClick={() => setConfirm("activate")}
-              disabled={pending || resource.isActive}
-            >
-              <Power aria-hidden="true" size={18} />
-            </IconButton>
-            <IconButton
-              label={text("deactivateResource")}
-              onClick={() => setConfirm("deactivate")}
-              disabled={pending || !resource.isActive}
-            >
-              <Power aria-hidden="true" size={18} />
-            </IconButton>
+            {resource.isActive ? (
+              <IconButton label={text("deactivateResource")} onClick={() => setConfirm("deactivate")} disabled={pending}>
+                <PowerOff aria-hidden="true" size={18} />
+              </IconButton>
+            ) : (
+              <IconButton label={text("activateResource")} onClick={() => setConfirm("activate")} disabled={pending}>
+                <Power aria-hidden="true" size={18} />
+              </IconButton>
+            )}
             <IconButton
               label={text("refresh")}
               onClick={() => {
