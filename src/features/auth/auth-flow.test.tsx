@@ -145,7 +145,10 @@ describe("browser session", () => {
     });
     const user = userEvent.setup();
     renderAt("/acceso");
-    await user.click(await screen.findByRole("button", { name: messages.login }));
+    expect(await screen.findByRole("heading", { name: messages.loginTitle })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: messages.activateDark })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: messages.activateLight })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: messages.login }));
     expect(navigateTo).toHaveBeenCalledTimes(1);
     expect(navigateTo).toHaveBeenCalledWith("http://127.0.0.1:8000/api/v1/auth/login");
     const urls = fetchMock.mock.calls.map((call) => String(call[0]));
@@ -374,6 +377,8 @@ describe("browser session", () => {
     installFetch({ session: () => jsonResponse({ authenticated: false }) });
     renderAt("/no-existe");
     expect(screen.getByRole("heading", { name: messages.notFoundTitle })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: messages.activateDark })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: messages.activateLight })).not.toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: messages.publicTitle })).not.toBeInTheDocument();
     expect(navigateTo).not.toHaveBeenCalled();
   });

@@ -394,7 +394,6 @@ export function ResourcesPage() {
   return (
     <section className="panel">
       <ResourceNav params={params} section={section} />
-      <p>{text("discoveryIntro")}</p>
       <div className="filter-bar">
         <label className="field" htmlFor="resource-source">
           {text("connectionLabel")}
@@ -563,7 +562,7 @@ export function ResourcesPage() {
                           </td>
                         ) : null}
                         <td className="actions-col">
-                          <div className="actions">
+                          <div className="row-actions">
                             {canManage && registeredId !== null ? (
                               <IconLink label={text("viewRegistered")} to={registeredLink(params, registeredId)}>
                                 <Eye aria-hidden="true" size={18} />
@@ -614,7 +613,6 @@ export function ResourcesPage() {
         <ConfirmDialog
           title={text("registerTitle")}
           description={text("registerBody")}
-          confirmLabel={text("confirmRegister")}
           pending={registering}
           onCancel={() => setPendingObject(null)}
           onConfirm={() => void registerObject()}

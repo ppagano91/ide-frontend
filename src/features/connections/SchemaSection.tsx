@@ -197,7 +197,9 @@ export function SchemaSection({ source }: { source: DataSource }) {
               <tr>
                 <th scope="col">{text("schemaName")}</th>
                 <th scope="col">{text("connectionStatus")}</th>
-                <th scope="col">{text("schemaAction")}</th>
+                <th scope="col" className="actions-col">
+                  {text("schemaAction")}
+                </th>
               </tr>
             </thead>
             <tbody>
@@ -209,7 +211,8 @@ export function SchemaSection({ source }: { source: DataSource }) {
                       {schema.isEnabled ? text("schemaEnabled") : text("schemaDisabled")}
                     </span>
                   </td>
-                  <td>
+                  <td className="actions-col">
+                    <div className="row-actions">
                     {schema.isEnabled ? (
                       <IconButton
                         label={text("disableSchema")}
@@ -227,6 +230,7 @@ export function SchemaSection({ source }: { source: DataSource }) {
                         <Power aria-hidden="true" size={18} />
                       </IconButton>
                     )}
+                    </div>
                   </td>
                 </tr>
               ))}
@@ -238,7 +242,6 @@ export function SchemaSection({ source }: { source: DataSource }) {
         <ConfirmDialog
           title={text("disableSchemaTitle")}
           description={`${disableTarget}. ${text("disableSchemaBody")}`}
-          confirmLabel={text("confirmDisableSchema")}
           pending={pending}
           onCancel={() => setDisableTarget(null)}
           onConfirm={() => void disable(disableTarget)}
@@ -268,17 +271,10 @@ export function SchemaSection({ source }: { source: DataSource }) {
         </div>
       </form>
 
-      <div>
-        <h2>{text("visibleSchemas")}</h2>
-        <p className="hint">{text("visibleSchemasHint")}</p>
-        {!canDiscover ? <p>{text("discoverPermission")}</p> : null}
-        {canDiscover && !source.isActive ? (
-          <p className="alert" role="alert">
-            {text("sourceInactive")}
-          </p>
-        ) : null}
-        {canDiscover && source.isActive ? (
-          <>
+      <section className="panel">
+        <div className="toolbar">
+          <h2>{text("visibleSchemas")}</h2>
+          {canDiscover && source.isActive ? (
             <IconButton
               label={text("refresh")}
               onClick={() => {
@@ -289,6 +285,16 @@ export function SchemaSection({ source }: { source: DataSource }) {
             >
               <RefreshCw aria-hidden="true" size={18} />
             </IconButton>
+          ) : null}
+        </div>
+        {!canDiscover ? <p>{text("discoverPermission")}</p> : null}
+        {canDiscover && !source.isActive ? (
+          <p className="alert" role="alert">
+            {text("sourceInactive")}
+          </p>
+        ) : null}
+        {canDiscover && source.isActive ? (
+          <>
             {visibleError ? (
               <p className="alert" role="alert">
                 {describeError(visibleError)}
@@ -299,20 +305,20 @@ export function SchemaSection({ source }: { source: DataSource }) {
               <p className="pending">{text("visibleSchemasEmpty")}</p>
             ) : null}
             {!visibleLoading && visible && visible.items.length > 0 ? (
-              <ul className="permission-list">
+              <ul className="schema-list">
                 {visible.items.map((schemaName) => (
                   <li key={schemaName}>{schemaName}</li>
                 ))}
               </ul>
             ) : null}
-            <p className="actions">
+            <div className="section-actions">
               <Link to={`/admin/recursos?source=${source.id}`} className="button">
                 {text("discoverResources")}
               </Link>
-            </p>
+            </div>
           </>
         ) : null}
-      </div>
+      </section>
     </section>
   );
 }

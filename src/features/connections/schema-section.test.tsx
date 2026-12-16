@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -156,7 +156,7 @@ describe("authorized schemas", () => {
     const user = userEvent.setup();
     renderDetail();
     await user.click(await screen.findByRole("button", { name: messages.disableSchema }));
-    await user.click(screen.getByRole("button", { name: messages.confirmDisableSchema }));
+    await user.click(screen.getByRole("button", { name: messages.confirm }));
     const put = await vi.waitFor(() => {
       const call = fetchMock.mock.calls.find((entry) => (entry[1] as RequestInit | undefined)?.method === "PUT");
       expect(call).toBeDefined();
@@ -200,6 +200,15 @@ describe("authorized schemas", () => {
     });
     renderDetail();
     expect(await screen.findByText("gis")).toBeInTheDocument();
+    const heading = screen.getByRole("heading", { name: messages.visibleSchemas });
+    const section = heading.closest("section");
+    if (!section) {
+      throw new Error("Missing visible schemas section.");
+    }
+    expect(within(section).getByRole("button", { name: messages.refresh })).toBeInTheDocument();
+    expect(within(section).getByRole("list")).toHaveTextContent("gis");
+    expect(within(section).getByRole("link", { name: messages.discoverResources })).toBeInTheDocument();
+    expect(screen.queryByText(messages.visibleSchemasHint)).not.toBeInTheDocument();
     expect(fetchMock.mock.calls.some((call) => String(call[0]).includes("/data-sources/7/schemas?"))).toBe(true);
     expect(fetchMock.mock.calls.some((call) => String(call[0]).includes("/data-resources"))).toBe(false);
   });

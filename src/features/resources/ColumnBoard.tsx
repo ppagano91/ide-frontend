@@ -1,10 +1,12 @@
-import { Pencil } from "lucide-react";
-import { useState, type FormEvent } from "react";
+import { Pencil, X } from "lucide-react";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { useSearchParams } from "react-router";
 import { ConfirmDialog } from "../../components/ConfirmDialog.tsx";
 import { HeaderHint } from "../../components/HeaderHint.tsx";
 import { IconButton } from "../../components/IconButton.tsx";
 import { useToasts } from "../../components/toast-context.ts";
+import { useTooltip } from "../../components/use-tooltip.tsx";
 import { text, type MessageKey } from "../../i18n/messages.ts";
 import { asApiError, isAbortError } from "../../services/api/errors.ts";
 import { describeResourceError } from "../auth/error-text.ts";
@@ -42,6 +44,13 @@ export function ColumnBoard({
   const selected = columns.find((column) => column.name === columnName) ?? null;
   const hasPrimaryKey = columns.some((column) => column.inPrimaryKey);
   const hasGeometry = columns.some((column) => column.geometry !== null);
+  function closeColumn() {
+    setParams((current) => {
+      const next = new URLSearchParams(current);
+      next.delete("column");
+      return next;
+    });
+  }
 
   return (
     <section className="panel">
@@ -53,34 +62,29 @@ export function ColumnBoard({
       {hasGeometry || resource.displaySrid !== null ? (
         <SpatialConfig resource={resource} columns={columns} onResource={onResource} />
       ) : null}
+      <ColumnTable
+        columns={columns}
+        missing={columnName !== null && selected === null}
+        onChoose={(name) =>
+          setParams((current) => {
+            const next = new URLSearchParams(current);
+            next.set("column", name);
+            return next;
+          })
+        }
+      />
       {selected ? (
-        <ColumnForm
-          key={selected.name}
-          resourceId={resource.id}
-          column={selected}
-          columns={columns}
-          onBack={() =>
-            setParams((current) => {
-              const next = new URLSearchParams(current);
-              next.delete("column");
-              return next;
-            })
-          }
-          onSaved={(saved) => onColumns(columns.map((item) => (item.name === saved.name ? saved : item)))}
-        />
-      ) : (
-        <ColumnTable
-          columns={columns}
-          missing={columnName !== null && selected === null}
-          onChoose={(name) =>
-            setParams((current) => {
-              const next = new URLSearchParams(current);
-              next.set("column", name);
-              return next;
-            })
-          }
-        />
-      )}
+        <ColumnPanel onClose={closeColumn}>
+          <ColumnForm
+            key={selected.name}
+            resourceId={resource.id}
+            column={selected}
+            columns={columns}
+            onBack={closeColumn}
+            onSaved={(saved) => onColumns(columns.map((item) => (item.name === saved.name ? saved : item)))}
+          />
+        </ColumnPanel>
+      ) : null}
     </section>
   );
 }
@@ -174,10 +178,13 @@ function ColumnForm({
   const toasts = useToasts();
   const blocked =
     !column.isPrimaryGeometry && columns.some((item) => item.name !== column.name && item.isPrimaryGeometry);
+  const languageOptions = PREFERRED_LANGUAGES.filter((code) => !(code in draft.displayNames));
+  const selectedLanguage: string =
+    languageOptions.find((code) => code === language) ?? languageOptions[0] ?? "";
 
   async function save(event: FormEvent) {
     event.preventDefault();
-    const merged = withPending(draft, language, label);
+    const merged = withPending(draft, selectedLanguage, label, false);
     if (!merged.ok) {
       setProblem(merged.problem);
       return;
@@ -221,145 +228,167 @@ function ColumnForm({
   return (
     <form className="form" onSubmit={(event) => void save(event)}>
       <div className="toolbar">
-        <h3>{text("columnConfigTitle")}</h3>
+        <div>
+          <p className="eyebrow">{text("columnConfigTitle")}</p>
+          <h3 id="column-panel-title">{column.name}</h3>
+          <p className="hint">{column.dataType}</p>
+        </div>
         <button type="button" className="button secondary" onClick={onBack}>
-          {text("backToColumns")}
+          {text("cancel")}
         </button>
       </div>
-      <p className="hint">{text("columnHints")}</p>
-      <p>
-        {text("postgresName")}: {column.name}. {column.dataType}. {text("ordinal")}: {column.ordinal}.
-      </p>
-      <p>
-        {text("inPrimaryKey")}: {column.inPrimaryKey ? text("yes") : text("no")}. {text("inForeignKey")}:{" "}
-        {column.inForeignKey ? text("yes") : text("no")}.
-      </p>
-      {column.geometry ? (
-        <p>
-          {text("geometryColumn")}: {column.geometry.storage}
-          {column.geometry.geometryType ? `, ${column.geometry.geometryType}` : ""}. {text("sourceSrid")}:{" "}
-          {column.geometry.srid ?? text("unspecified")}.
-        </p>
-      ) : null}
-      {column.generated ? <p>{text("generatedColumn")}</p> : null}
-      {column.identity === "always" ? <p>{text("identityAlways")}</p> : null}
-      {column.identity === "by_default" ? <p>{text("identityDefault")}</p> : null}
+      <dl className="detail-facts">
+        <div>
+          <dt>{text("sourcePosition")}</dt>
+          <dd>{column.ordinal}</dd>
+        </div>
+        <div>
+          <dt>{text("inPrimaryKey")}</dt>
+          <dd>{column.inPrimaryKey ? text("yes") : text("no")}</dd>
+        </div>
+        <div>
+          <dt>{text("inForeignKey")}</dt>
+          <dd>{column.inForeignKey ? text("yes") : text("no")}</dd>
+        </div>
+      </dl>
+      {column.generated ? <p className="hint">{text("generatedColumn")}</p> : null}
+      {column.identity === "always" ? <p className="hint">{text("identityAlways")}</p> : null}
+      {column.identity === "by_default" ? <p className="hint">{text("identityDefault")}</p> : null}
       {!column.structurallyEditable ? <p className="hint">{text("structurallyNotEditable")}</p> : null}
       {problem ? (
         <p className="alert" role="alert">
           {text(problem)}
         </p>
       ) : null}
-      <label className="field" htmlFor="column-order">
-        {text("displayOrder")}
-        <input
-          id="column-order"
-          inputMode="numeric"
-          value={draft.displayOrder}
-          onChange={(event) => setDraft({ ...draft, displayOrder: event.target.value })}
-        />
-      </label>
-      <fieldset className="form">
-        <legend>{text("displayNames")}</legend>
-        {Object.entries(draft.displayNames).map(([code, value]) => (
-          <div className="actions" key={code}>
-            <span>
-              {code}: {value}
-            </span>
+      <section className="panel-section">
+        <h4>{text("displayNames")}</h4>
+        <div className="panel-subsection">
+          <h5 id="configured-labels">{text("configuredLabels")}</h5>
+          {Object.keys(draft.displayNames).length === 0 ? (
+            <p className="hint">{text("labelsEmpty")}</p>
+          ) : (
+            <ul className="label-list" aria-labelledby="configured-labels">
+              {Object.entries(draft.displayNames).map(([code, value]) => (
+                <li className="label-chip" key={code}>
+                  <span className="label-code">{code}</span>
+                  <span className="label-name">{value}</span>
+                  <IconButton
+                    className="compact"
+                    label={`${text("removeLabel")} ${code}`}
+                    onClick={() => {
+                      const next = { ...draft.displayNames };
+                      delete next[code];
+                      setDraft({ ...draft, displayNames: next });
+                    }}
+                  >
+                    <X aria-hidden="true" size={16} />
+                  </IconButton>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+        {selectedLanguage !== "" ? (
+          <div className="panel-subsection">
+            <h5>{text("addLabel")}</h5>
+            <label className="field" htmlFor="column-language">
+              {text("language")}
+              <select
+                id="column-language"
+                value={selectedLanguage}
+                onChange={(event) => setLanguage(event.target.value)}
+              >
+                {languageOptions.map((code) => (
+                  <option key={code} value={code}>
+                    {code}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="field" htmlFor="column-label">
+              {text("labelText")}
+              <input id="column-label" value={label} onChange={(event) => setLabel(event.target.value)} />
+            </label>
             <button
               type="button"
               className="button secondary"
               onClick={() => {
-                const next = { ...draft.displayNames };
-                delete next[code];
-                setDraft({ ...draft, displayNames: next });
+                const added = withPending(draft, selectedLanguage, label, true);
+                if (!added.ok) {
+                  setProblem(added.problem);
+                  return;
+                }
+                setDraft(added.draft);
+                setLanguage("");
+                setLabel("");
+                setProblem(null);
               }}
             >
-              {text("removeLabel")} {code}
+              {text("addLabelAction")}
             </button>
           </div>
-        ))}
-        <label className="field" htmlFor="column-language">
-          {text("language")}
+        ) : null}
+      </section>
+      <section className="panel-section">
+        <h4>{text("presentationSection")}</h4>
+        <label className="field field-narrow" htmlFor="column-order">
+          {text("displayOrder")}
           <input
-            id="column-language"
-            value={language}
-            onChange={(event) => setLanguage(event.target.value)}
+            id="column-order"
+            inputMode="numeric"
+            value={draft.displayOrder}
+            onChange={(event) => setDraft({ ...draft, displayOrder: event.target.value })}
           />
         </label>
-        <label className="field" htmlFor="column-label">
-          {text("labelText")}
-          <input id="column-label" value={label} onChange={(event) => setLabel(event.target.value)} />
-        </label>
-        <button
-          type="button"
-          className="button secondary"
-          onClick={() => {
-            const added = withPending(draft, language, label);
-            if (!added.ok) {
-              setProblem(added.problem);
-              return;
-            }
-            setDraft(added.draft);
-            setLanguage("");
-            setLabel("");
-            setProblem(null);
-          }}
-        >
-          {text("addLabel")}
-        </button>
-      </fieldset>
-      <label className="field" htmlFor="column-visible">
-        {text("visibility")}
-        <input
+        <CheckControl
           id="column-visible"
-          type="checkbox"
+          label={text("visibility")}
+          hint={text("visibilityHint")}
           checked={draft.isVisible}
-          aria-describedby="visibility-hint"
-          onChange={(event) => setDraft({ ...draft, isVisible: event.target.checked })}
+          onChange={(checked) => setDraft({ ...draft, isVisible: checked })}
         />
-      </label>
-      <p id="visibility-hint" className="hint">
-        {text("visibilityHint")}
-      </p>
-      <label className="field" htmlFor="column-editable">
-        {text("editable")}
-        <input
+      </section>
+      <section className="panel-section">
+        <h4>{text("editingSection")}</h4>
+        <CheckControl
           id="column-editable"
-          type="checkbox"
+          label={text("editable")}
           checked={draft.isEditable}
           disabled={!column.structurallyEditable}
-          onChange={(event) => setDraft({ ...draft, isEditable: event.target.checked })}
+          onChange={(checked) => setDraft({ ...draft, isEditable: checked })}
         />
-      </label>
-      <label className="field" htmlFor="column-required">
-        {text("requiredField")}
-        <select
-          id="column-required"
-          value={draft.isRequired}
-          onChange={(event) =>
-            setDraft({ ...draft, isRequired: event.target.value as RequiredChoice })
-          }
-        >
-          <option value="unset">{text("requiredUnset")}</option>
-          <option value="true">{text("yes")}</option>
-          <option value="false">{text("no")}</option>
-        </select>
-      </label>
+        <label className="field" htmlFor="column-required">
+          {text("requiredField")}
+          <select
+            id="column-required"
+            value={draft.isRequired}
+            onChange={(event) =>
+              setDraft({ ...draft, isRequired: event.target.value as RequiredChoice })
+            }
+          >
+            <option value="unset">{text("requiredUnset")}</option>
+            <option value="true">{text("yes")}</option>
+            <option value="false">{text("no")}</option>
+          </select>
+        </label>
+      </section>
       {column.geometry ? (
-        <>
-          <label className="field" htmlFor="column-primary">
-            {text("primaryGeometry")}
-            <input
-              id="column-primary"
-              type="checkbox"
-              checked={draft.isPrimaryGeometry}
-              disabled={blocked && !draft.isPrimaryGeometry}
-              onChange={(event) => setDraft({ ...draft, isPrimaryGeometry: event.target.checked })}
-            />
-          </label>
+        <section className="panel-section">
+          <h4>{text("geometrySection")}</h4>
+          <p className="hint">
+            {column.geometry.storage}
+            {column.geometry.geometryType ? `, ${column.geometry.geometryType}` : ""}. {text("sourceSrid")}:{" "}
+            {column.geometry.srid ?? text("unspecified")}.
+          </p>
+          <CheckControl
+            id="column-primary"
+            label={text("primaryGeometry")}
+            checked={draft.isPrimaryGeometry}
+            disabled={blocked && !draft.isPrimaryGeometry}
+            onChange={(checked) => setDraft({ ...draft, isPrimaryGeometry: checked })}
+          />
           {blocked ? <p className="hint">{text("primaryGeometryHint")}</p> : null}
-        </>
+        </section>
       ) : null}
       <button type="submit" className="button" disabled={pending}>
         {pending ? text("working") : text("saveColumn")}
@@ -438,20 +467,25 @@ function SpatialConfig({
   }
 
   return (
-    <form className="form" onSubmit={(event) => void save(event)}>
+    <form className="form spatial-card" onSubmit={(event) => void save(event)}>
       <h3>{text("displaySrid")}</h3>
       <p className="hint">{text("displaySridHint")}</p>
-      {origins.length > 0 ? (
-        <p>
-          {text("sourceSrid")}: {origins.join(", ")}
-        </p>
-      ) : null}
+      <dl className="detail-facts">
+        <div>
+          <dt>{text("sourceSrid")}</dt>
+          <dd>{origins.length > 0 ? origins.join(", ") : text("unspecified")}</dd>
+        </div>
+        <div>
+          <dt>{text("displaySrid")}</dt>
+          <dd>{resource.displaySrid === null ? text("unspecified") : String(resource.displaySrid)}</dd>
+        </div>
+      </dl>
       {problem ? (
         <p className="alert" role="alert">
           {text(problem)}
         </p>
       ) : null}
-      <label className="field" htmlFor="display-srid">
+      <label className="field field-narrow" htmlFor="display-srid">
         {text("displaySrid")}
         <input
           id="display-srid"
@@ -477,13 +511,52 @@ function SpatialConfig({
         <ConfirmDialog
           title={text("clearSridTitle")}
           description={text("clearSridBody")}
-          confirmLabel={text("confirmClearSrid")}
           pending={pending}
           onCancel={() => setClearing(false)}
           onConfirm={() => void clear()}
         />
       ) : null}
     </form>
+  );
+}
+
+function ColumnPanel({ onClose, children }: { onClose: () => void; children: ReactNode }) {
+  const panelRef = useRef<HTMLElement>(null);
+  const closeAction = useRef(onClose);
+
+  useEffect(() => {
+    closeAction.current = onClose;
+  });
+
+  useEffect(() => {
+    const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    panelRef.current?.focus();
+    function onKey(event: KeyboardEvent) {
+      if (event.key !== "Escape" || document.querySelector("[role='alertdialog']")) {
+        return;
+      }
+      event.preventDefault();
+      closeAction.current();
+    }
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      previous?.focus();
+    };
+  }, []);
+
+  return createPortal(
+    <aside
+      ref={panelRef}
+      className="side-panel"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="column-panel-title"
+      tabIndex={-1}
+    >
+      {children}
+    </aside>,
+    document.body,
   );
 }
 
@@ -498,20 +571,66 @@ function draftFrom(column: ResourceColumn): ColumnDraft {
   };
 }
 
+const PREFERRED_LANGUAGES = ["es", "en"] as const;
+
+function CheckControl({
+  id,
+  label,
+  hint,
+  checked,
+  disabled = false,
+  onChange,
+}: {
+  id: string;
+  label: string;
+  hint?: string;
+  checked: boolean;
+  disabled?: boolean;
+  onChange: (checked: boolean) => void;
+}) {
+  const tip = useTooltip<HTMLLabelElement>(hint ?? "");
+  return (
+    <label
+      className="check-row"
+      htmlFor={id}
+      ref={hint ? tip.ref : undefined}
+      onMouseEnter={hint ? tip.onMouseEnter : undefined}
+      onMouseLeave={hint ? tip.onMouseLeave : undefined}
+    >
+      <input
+        id={id}
+        type="checkbox"
+        checked={checked}
+        disabled={disabled}
+        onPointerDown={hint ? tip.onPointerDown : undefined}
+        onFocus={hint ? tip.onFocus : undefined}
+        onBlur={hint ? tip.onBlur : undefined}
+        onChange={(event) => onChange(event.target.checked)}
+      />
+      <span>{label}</span>
+      {hint ? tip.tooltip : null}
+    </label>
+  );
+}
+
 function withPending(
   draft: ColumnDraft,
   language: string,
   label: string,
+  strict: boolean,
 ): { ok: true; draft: ColumnDraft } | { ok: false; problem: MessageKey } {
   const code = language.trim();
   const value = label.trim();
-  if (code === "" && value === "") {
-    return { ok: true, draft };
+  if (value === "") {
+    if (!strict || code === "") {
+      return { ok: true, draft };
+    }
+    return { ok: false, problem: "labelInvalid" };
   }
   if (!/^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})?$/.test(code)) {
     return { ok: false, problem: "languageInvalid" };
   }
-  if (value === "" || value.length > 128) {
+  if (value.length > 128) {
     return { ok: false, problem: "labelInvalid" };
   }
   if (code in draft.displayNames) {

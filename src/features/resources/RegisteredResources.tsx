@@ -512,7 +512,6 @@ function ResourceDetail({ resourceId }: { resourceId: number }) {
               </div>
             </dl>
           </article>
-          <p className="hint">{text("verifyResourceHint")}</p>
           <div className="action-bar">
             <IconButton label={text("verifyResource")} onClick={() => void verify()} disabled={pending}>
               <Plug aria-hidden="true" size={18} />
@@ -542,7 +541,6 @@ function ResourceDetail({ resourceId }: { resourceId: number }) {
             <ConfirmDialog
               title={text(confirm === "activate" ? "activateResourceTitle" : "deactivateResourceTitle")}
               description={text(confirm === "activate" ? "activateResourceBody" : "deactivateResourceBody")}
-              confirmLabel={text(confirm === "activate" ? "confirmActivate" : "confirmDeactivate")}
               pending={pending}
               onCancel={() => setConfirm(null)}
               onConfirm={() => void changeStatus(confirm === "activate")}

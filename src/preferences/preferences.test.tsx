@@ -144,6 +144,16 @@ describe("visual preferences", () => {
     expect(document.documentElement.dataset.theme).toBe("light");
   });
 
+  it("applies the saved theme on a page that has no theme control", async () => {
+    localStorage.setItem(themeKey, "dark");
+    installFetch([]);
+    renderAt("/no-existe");
+    expect(await screen.findByRole("heading", { name: messages.notFoundTitle })).toBeInTheDocument();
+    expect(document.documentElement.dataset.theme).toBe("dark");
+    expect(screen.queryByRole("button", { name: messages.activateDark })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: messages.activateLight })).not.toBeInTheDocument();
+  });
+
   it("shows the theme tooltip from the keyboard and hides it on the next control", async () => {
     installFetch([]);
     const user = userEvent.setup();
@@ -179,6 +189,7 @@ describe("visual preferences", () => {
     const user = userEvent.setup();
     const first = renderAt("/admin");
     expect(await screen.findByRole("heading", { name: messages.adminTitle })).toBeInTheDocument();
+    expect(screen.getAllByRole("button", { name: messages.activateDark })).toHaveLength(1);
     expect(document.querySelector("[data-sidebar]")).toHaveAttribute("data-sidebar", "expanded");
     expect(screen.getByRole("link", { name: messages.connections })).toBeInTheDocument();
     expect(localStorage.length).toBe(0);

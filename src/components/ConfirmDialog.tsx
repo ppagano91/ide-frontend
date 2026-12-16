@@ -5,7 +5,6 @@ import { text } from "../i18n/messages.ts";
 export function ConfirmDialog({
   title,
   description,
-  confirmLabel,
   pending,
   danger = false,
   onConfirm,
@@ -13,7 +12,6 @@ export function ConfirmDialog({
 }: {
   title: string;
   description: ReactNode;
-  confirmLabel: string;
   pending: boolean;
   danger?: boolean;
   onConfirm: () => void;
@@ -93,7 +91,7 @@ export function ConfirmDialog({
             }}
             disabled={pending}
           >
-            {pending ? text("working") : confirmLabel}
+            {pending ? text("working") : text("confirm")}
           </button>
         </div>
       </div>

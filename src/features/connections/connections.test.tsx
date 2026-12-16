@@ -302,17 +302,18 @@ describe("connection administration", () => {
     const user = userEvent.setup();
     renderAt("/admin/conexiones/7");
     await user.click(await screen.findByRole("button", { name: messages.verifyConnection }));
-    expect(await screen.findByRole("status")).toHaveTextContent("PostgreSQL 16.1");
-    expect(screen.getByRole("status")).toHaveTextContent(messages.postgisAvailable);
+    expect(await screen.findByRole("status")).toHaveTextContent(messages.connectionVerified);
+    expect(screen.getByText("PostgreSQL 16.1")).toBeInTheDocument();
+    expect(screen.getByText(messages.postgisAvailable)).toBeInTheDocument();
     expect(screen.getByText(messages.statusInactive)).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: messages.activate }));
-    await user.click(screen.getByRole("button", { name: messages.confirmActivate }));
+    await user.click(screen.getByRole("button", { name: messages.confirm }));
     expect(await screen.findByText(messages.statusActive)).toBeInTheDocument();
     const activation = dataCalls(fetchMock).find((call) => String(call[0]).endsWith("/status"));
     expect(requestBody(requireInit(activation))).toEqual({ is_active: true });
     expect(new Headers(requireInit(activation).headers).get("X-CSRF-Token")).toBe("csrf-test-value");
     await user.click(screen.getByRole("button", { name: messages.deactivate }));
-    await user.click(screen.getByRole("button", { name: messages.confirmDeactivate }));
+    await user.click(screen.getByRole("button", { name: messages.confirm }));
     expect(await screen.findByText(messages.statusInactive)).toBeInTheDocument();
   });
 
@@ -371,7 +372,7 @@ describe("connection administration", () => {
     const field = await screen.findByLabelText(messages.password);
     await user.type(field, "clave-nueva");
     await user.click(screen.getByRole("button", { name: messages.replaceCredential }));
-    await user.click(screen.getByRole("button", { name: messages.confirmReplace }));
+    await user.click(screen.getByRole("button", { name: messages.confirm }));
     expect(await screen.findByText(messages.connectionDeactivated)).toBeInTheDocument();
     expect(screen.getByLabelText(messages.password)).toHaveValue("");
     const post = dataCalls(fetchMock).find((call) => String(call[0]).endsWith("/credential"));
@@ -394,7 +395,7 @@ describe("connection administration", () => {
     const user = userEvent.setup();
     renderAt("/admin/conexiones/7");
     await user.click(await screen.findByRole("button", { name: messages.deleteConnection }));
-    await user.click(screen.getByRole("button", { name: messages.confirmDelete }));
+    await user.click(screen.getByRole("button", { name: messages.confirm }));
     expect(await screen.findByText(messages.connectionDeleted)).toBeInTheDocument();
     expect(await screen.findByText(messages.connectionsEmpty)).toBeInTheDocument();
     const deleted = dataCalls(fetchMock).find(
@@ -416,7 +417,7 @@ describe("connection administration", () => {
     const user = userEvent.setup();
     renderAt("/admin/conexiones/7");
     await user.click(await screen.findByRole("button", { name: messages.deleteConnection }));
-    await user.click(screen.getByRole("button", { name: messages.confirmDelete }));
+    await user.click(screen.getByRole("button", { name: messages.confirm }));
     expect(await screen.findByRole("alert")).toHaveTextContent(messages.sourceInUse);
     expect(screen.getByRole("heading", { name: "catastro" })).toBeInTheDocument();
   });

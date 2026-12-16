@@ -203,12 +203,17 @@ export function ConnectionDetailPage() {
 
           <section className="panel">
             <h2>{text("verifyConnection")}</h2>
-            <p className="hint">{text("verifyHint")}</p>
             {report ? (
-              <p className="notice" role="status">
-                {text("connectionVerified")} {text("serverVersion")}: {report.serverVersion}.{" "}
-                {report.postgisAvailable ? text("postgisAvailable") : text("postgisUnavailable")}
-              </p>
+              <dl className="verify-facts">
+                <div>
+                  <dt>{text("serverVersion")}</dt>
+                  <dd>{report.serverVersion}</dd>
+                </div>
+                <div>
+                  <dt>PostGIS</dt>
+                  <dd>{report.postgisAvailable ? text("postgisAvailable") : text("postgisUnavailable")}</dd>
+                </div>
+              </dl>
             ) : null}
             <div className="actions">
               <IconButton
@@ -224,6 +229,7 @@ export function ConnectionDetailPage() {
                       }),
                     );
                     setReport(next);
+                    toasts.success(text("connectionVerified"));
                     const refreshed = parseDataSource(
                       await callApi({ path: dataSourcePath(source.id) }),
                     );
@@ -255,7 +261,6 @@ export function ConnectionDetailPage() {
               <ConfirmDialog
                 title={text("activateTitle")}
                 description={text("activateBody")}
-                confirmLabel={text("confirmActivate")}
                 pending={busy !== null}
                 onCancel={() => setConfirm(null)}
                 onConfirm={() =>
@@ -277,7 +282,6 @@ export function ConnectionDetailPage() {
               <ConfirmDialog
                 title={text("deactivateTitle")}
                 description={text("deactivateBody")}
-                confirmLabel={text("confirmDeactivate")}
                 pending={busy !== null}
                 onCancel={() => setConfirm(null)}
                 onConfirm={() =>
@@ -345,7 +349,6 @@ export function ConnectionDetailPage() {
               <ConfirmDialog
                 title={text("replaceCredentialTitle")}
                 description={text("replaceCredentialBody")}
-                confirmLabel={text("confirmReplace")}
                 pending={busy !== null}
                 onCancel={() => setConfirm(null)}
                 onConfirm={() =>
@@ -380,7 +383,6 @@ export function ConnectionDetailPage() {
               <ConfirmDialog
                 title={text("deleteTitle")}
                 description={text("deleteBody")}
-                confirmLabel={text("confirmDelete")}
                 pending={busy !== null}
                 danger
                 onCancel={() => setConfirm(null)}

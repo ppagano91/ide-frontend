@@ -251,9 +251,9 @@ describe("resource catalog", () => {
       throw new Error("Missing relation row.");
     }
     await user.click(await within(row).findByRole("button", { name: messages.registerResource }));
-    await user.click(screen.getByRole("button", { name: messages.confirmRegister }));
+    await user.click(screen.getByRole("button", { name: messages.confirm }));
     expect(await screen.findByText(messages.registeredNotice)).toBeInTheDocument();
-    expect(screen.getByText(messages.resourceInactiveState)).toBeInTheDocument();
+    expect(await screen.findByText(messages.resourceInactiveState)).toBeInTheDocument();
     const posts = calls(fetchMock).filter((call) => call.method === "POST");
     expect(posts).toHaveLength(1);
     const post = posts[0];
@@ -343,7 +343,7 @@ describe("resource catalog", () => {
       throw new Error("Missing relation row.");
     }
     await user.click(await within(row).findByRole("button", { name: messages.registerResource }));
-    await user.click(screen.getByRole("button", { name: messages.confirmRegister }));
+    await user.click(screen.getByRole("button", { name: messages.confirm }));
     expect(await screen.findByRole("alert")).toHaveTextContent(messages.resourceConflict);
     expect(screen.getByRole("alert")).not.toHaveTextContent("already registered");
     expect(calls(fetchMock).filter((call) => call.method === "POST")).toHaveLength(1);
@@ -419,10 +419,10 @@ describe("resource catalog", () => {
     renderAt("/admin/recursos?section=registered&resource=15");
     expect(screen.queryByRole("button", { name: messages.deactivateResource })).not.toBeInTheDocument();
     await user.click(await screen.findByRole("button", { name: messages.activateResource }));
-    await user.click(screen.getByRole("button", { name: messages.confirmActivate }));
+    await user.click(screen.getByRole("button", { name: messages.confirm }));
     expect(await screen.findByText(messages.resourceActivatedNotice)).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: messages.deactivateResource }));
-    await user.click(screen.getByRole("button", { name: messages.confirmDeactivate }));
+    await user.click(screen.getByRole("button", { name: messages.confirm }));
     expect(await screen.findByText(messages.resourceDeactivatedNotice)).toBeInTheDocument();
     const patches = calls(fetchMock).filter((call) => call.method === "PATCH");
     expect(patches.map((call) => JSON.parse(String(call.body)))).toEqual([
@@ -460,7 +460,17 @@ describe("resource catalog", () => {
       throw new Error("Missing column row.");
     }
     await user.click(within(row).getByRole("button", { name: messages.configureColumn }));
-    await user.click(screen.getByRole("checkbox", { name: messages.visibility }));
+    const visibility = screen.getByRole("checkbox", { name: messages.visibility });
+    expect(visibility.closest("label")).toHaveClass("check-row");
+    expect(screen.queryByText(messages.visibilityHint)).not.toBeInTheDocument();
+    await user.hover(visibility.closest("label") ?? visibility);
+    expect(screen.getByRole("tooltip", { hidden: true })).toHaveTextContent(messages.visibilityHint);
+    const removeLabel = screen.getByRole("button", { name: `${messages.removeLabel} en` });
+    for (let step = 0; step < 15 && document.activeElement !== removeLabel; step += 1) {
+      await user.tab();
+    }
+    expect(removeLabel).toHaveFocus();
+    await user.click(visibility);
     await user.click(screen.getByRole("button", { name: messages.saveColumn }));
     expect(await screen.findByText(messages.columnSaved)).toBeInTheDocument();
     const first = calls(fetchMock).filter((call) => call.method === "PATCH");
@@ -471,7 +481,7 @@ describe("resource catalog", () => {
     expect(first).toHaveLength(1);
     expect(JSON.parse(String(visible.body))).toEqual({ is_visible: false });
     expect(new Headers(visible.headers).get("X-CSRF-Token")).toBe("csrf-test-value");
-    await user.click(screen.getByRole("button", { name: `${messages.removeLabel} en` }));
+    await user.click(removeLabel);
     await user.click(screen.getByRole("button", { name: messages.saveColumn }));
     const patches = calls(fetchMock).filter((call) => call.method === "PATCH");
     const labels = patches[1];
@@ -480,6 +490,42 @@ describe("resource catalog", () => {
     }
     expect(JSON.parse(String(labels.body))).toEqual({ display_names: { en: null } });
     expect(calls(fetchMock).some((call) => call.method === "PUT")).toBe(false);
+  });
+
+  it("keeps an existing language and adds a preferred visible name", async () => {
+    const fetchMock = installFetch({
+      permissions: ["data_resources:manage", "data_resources:discover"],
+      handler: (url, init) => {
+        const method = init?.method ?? "GET";
+        if (method === "PATCH" && url.includes("/config")) {
+          return jsonResponse(column({ display_names: { pt: "Nome", en: "Name" } }));
+        }
+        if (url.includes("/columns")) {
+          return jsonResponse(columnPage([column({ display_names: { pt: "Nome" } })]));
+        }
+        return jsonResponse(registered());
+      },
+    });
+    const user = userEvent.setup();
+    renderAt("/admin/recursos?section=registered&resource=15&column=nombre");
+    expect(await screen.findByRole("heading", { name: messages.displayNames })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: messages.configuredLabels })).toBeInTheDocument();
+    expect(screen.getByText("pt")).toBeInTheDocument();
+    expect(screen.getByText("Nome")).toBeInTheDocument();
+    const language = screen.getByLabelText(messages.language);
+    expect(within(language).getByRole("option", { name: "es" })).toBeInTheDocument();
+    expect(within(language).getByRole("option", { name: "en" })).toBeInTheDocument();
+    await user.selectOptions(language, "en");
+    await user.type(screen.getByLabelText(messages.labelText), "Name");
+    await user.click(screen.getByRole("button", { name: messages.addLabelAction }));
+    expect(screen.getByText("Name")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: messages.saveColumn }));
+    expect(await screen.findByText(messages.columnSaved)).toBeInTheDocument();
+    const patch = calls(fetchMock).find((call) => call.method === "PATCH");
+    if (!patch) {
+      throw new Error("Missing label patch.");
+    }
+    expect(JSON.parse(String(patch.body))).toEqual({ display_names: { en: "Name" } });
   });
 
   it("updates order, editability, requirement and the primary geometry", async () => {
@@ -498,6 +544,8 @@ describe("resource catalog", () => {
     });
     const user = userEvent.setup();
     renderAt("/admin/recursos?section=registered&resource=15&column=nombre");
+    const panel = await screen.findByRole("dialog", { name: "nombre" });
+    expect(panel).toHaveTextContent(messages.sourcePosition);
     const order = await screen.findByLabelText(messages.displayOrder);
     await user.clear(order);
     await user.type(order, "4");
@@ -514,7 +562,8 @@ describe("resource catalog", () => {
       is_editable: true,
       is_required: true,
     });
-    await user.click(screen.getByRole("button", { name: messages.backToColumns }));
+    await user.click(screen.getByRole("button", { name: messages.cancel }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     const geomRow = (await screen.findByRole("rowheader", { name: "geom" })).closest("tr");
     if (!geomRow) {
       throw new Error("Missing geometry row.");
@@ -528,6 +577,8 @@ describe("resource catalog", () => {
       throw new Error("Missing geometry patch.");
     }
     expect(JSON.parse(String(geometry.body))).toEqual({ is_primary_geometry: true });
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 
   it("keeps a second geometry from becoming primary until the first is cleared", async () => {
@@ -582,7 +633,7 @@ describe("resource catalog", () => {
     await user.click(screen.getByRole("button", { name: messages.saveDisplaySrid }));
     expect(await screen.findByText(messages.displaySridSaved)).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: messages.clearDisplaySrid }));
-    await user.click(screen.getByRole("button", { name: messages.confirmClearSrid }));
+    await user.click(screen.getByRole("button", { name: messages.confirm }));
     expect(await screen.findByText(messages.displaySridCleared)).toBeInTheDocument();
     const patches = calls(fetchMock).filter((call) => call.method === "PATCH");
     expect(patches.map((call) => JSON.parse(String(call.body)))).toEqual([

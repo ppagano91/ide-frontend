@@ -15,7 +15,6 @@ describe("confirm dialog", () => {
         <ConfirmDialog
           title="Eliminar conexión"
           description="Se elimina la conexión."
-          confirmLabel={messages.confirmDelete}
           pending={false}
           danger
           onConfirm={onConfirm}
@@ -26,7 +25,7 @@ describe("confirm dialog", () => {
     const dialog = screen.getByRole("alertdialog", { name: "Eliminar conexión" });
     expect(dialog).toHaveAttribute("aria-modal", "true");
     const cancel = screen.getByRole("button", { name: messages.cancel });
-    const confirm = screen.getByRole("button", { name: messages.confirmDelete });
+    const confirm = screen.getByRole("button", { name: messages.confirm });
     expect(cancel).toHaveFocus();
     expect(confirm.className).toContain("danger");
     await user.tab();
@@ -45,7 +44,6 @@ describe("confirm dialog", () => {
       <ConfirmDialog
         title="Activar recurso"
         description="Activar vuelve a verificar la relación."
-        confirmLabel={messages.confirmActivate}
         pending
         onConfirm={onConfirm}
         onCancel={vi.fn()}
