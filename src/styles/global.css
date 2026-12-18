@@ -373,7 +373,8 @@ code {
 }
 
 .field input,
-.field select {
+.field select,
+.field textarea {
   width: 100%;
   min-height: 40px;
   padding: 8px 12px;
@@ -389,7 +390,8 @@ code {
 }
 
 .field input:hover,
-.field select:hover {
+.field select:hover,
+.field textarea:hover {
   border-color: var(--accent);
 }
 

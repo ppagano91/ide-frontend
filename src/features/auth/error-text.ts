@@ -45,7 +45,20 @@ const codes: Record<string, MessageKey> = {
   geometry_unavailable: "geometryUnavailable",
   query_timeout: "queryTimeout",
   record_read_failed: "recordReadFailed",
+  dataset_code_conflict: "datasetCodeConflict",
+  dataset_resource_conflict: "datasetResourceConflict",
+  dataset_link_locked: "datasetLinkLocked",
 };
+
+export function describeDatasetError(error: ApiError): string {
+  if (error.code === "not_found") {
+    return text("datasetMissing");
+  }
+  if (error.code === "resource_not_found") {
+    return text("datasetResourceMissing");
+  }
+  return describeError(error);
+}
 
 export function describeResourceError(error: ApiError): string {
   if (error.code === "not_found") {

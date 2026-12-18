@@ -12,6 +12,9 @@ import { RequireAuth } from "../../features/auth/RequireAuth.tsx";
 import { RequirePermission } from "../../features/auth/RequirePermission.tsx";
 import { loginRoute } from "../../features/auth/paths.ts";
 import { PublicHomePage } from "../../features/portal/PublicHomePage.tsx";
+import { DatasetCreatePage } from "../../features/datasets/DatasetCreatePage.tsx";
+import { DatasetDetailPage } from "../../features/datasets/DatasetDetailPage.tsx";
+import { DatasetsPage } from "../../features/datasets/DatasetsPage.tsx";
 import { RecordsPage } from "../../features/records/RecordsPage.tsx";
 import { ResourcesPage } from "../../features/resources/ResourcesPage.tsx";
 import { NotFoundPage } from "../../pages/NotFoundPage.tsx";
@@ -47,6 +50,30 @@ export const appRoutes: RouteObject[] = [
             anyOf={[PERMISSIONS.dataResourcesDiscover, PERMISSIONS.dataResourcesManage]}
           >
             <ResourcesPage />
+          </RequirePermission>
+        ),
+      },
+      {
+        path: "datasets",
+        element: (
+          <RequirePermission anyOf={[PERMISSIONS.datasetsManage]}>
+            <DatasetsPage />
+          </RequirePermission>
+        ),
+      },
+      {
+        path: "datasets/nuevo",
+        element: (
+          <RequirePermission anyOf={[PERMISSIONS.datasetsManage]}>
+            <DatasetCreatePage />
+          </RequirePermission>
+        ),
+      },
+      {
+        path: "datasets/:datasetId",
+        element: (
+          <RequirePermission anyOf={[PERMISSIONS.datasetsManage]}>
+            <DatasetDetailPage />
           </RequirePermission>
         ),
       },

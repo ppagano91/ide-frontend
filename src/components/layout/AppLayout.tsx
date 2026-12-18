@@ -1,4 +1,14 @@
-import { Database, LayoutDashboard, Menu, PanelLeftClose, PanelLeftOpen, Rows3, Table2, X } from "lucide-react";
+import {
+  Database,
+  Layers,
+  LayoutDashboard,
+  Menu,
+  PanelLeftClose,
+  PanelLeftOpen,
+  Rows3,
+  Table2,
+  X,
+} from "lucide-react";
 import { useState, type ComponentType } from "react";
 import { NavLink, Outlet } from "react-router";
 import { text } from "../../i18n/messages.ts";
@@ -37,6 +47,13 @@ const items: NavItem[] = [
     end: false,
     icon: Table2,
     permissions: [PERMISSIONS.dataResourcesDiscover, PERMISSIONS.dataResourcesManage],
+  },
+  {
+    to: "/admin/datasets",
+    label: text("datasets"),
+    end: false,
+    icon: Layers,
+    permissions: [PERMISSIONS.datasetsManage],
   },
   {
     to: "/admin/registros",

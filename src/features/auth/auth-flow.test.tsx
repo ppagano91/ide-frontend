@@ -248,6 +248,7 @@ describe("browser session", () => {
     expect(screen.queryByRole("link", { name: messages.connections })).not.toBeInTheDocument();
     expect(screen.queryByRole("link", { name: messages.resources })).not.toBeInTheDocument();
     expect(screen.queryByRole("link", { name: messages.records })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: messages.datasets })).not.toBeInTheDocument();
   });
 
   it("treats 401 as a signed-out session", async () => {

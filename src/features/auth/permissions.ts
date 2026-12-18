@@ -4,12 +4,14 @@ export const PERMISSIONS = {
   dataSourcesManage: "data_sources:manage",
   dataResourcesDiscover: "data_resources:discover",
   dataResourcesManage: "data_resources:manage",
+  datasetsManage: "datasets:manage",
 } as const;
 
 const labels: Record<string, MessageKey> = {
   [PERMISSIONS.dataSourcesManage]: "permissionSources",
   [PERMISSIONS.dataResourcesDiscover]: "permissionDiscover",
   [PERMISSIONS.dataResourcesManage]: "permissionResources",
+  [PERMISSIONS.datasetsManage]: "permissionDatasets",
 };
 
 export function hasAnyPermission(
