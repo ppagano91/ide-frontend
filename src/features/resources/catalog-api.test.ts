@@ -140,6 +140,16 @@ describe("column patch", () => {
       ok: true,
       body: { display_order: null },
     });
+    expect(columnPatch(current, draft(current, { displayOrder: "10000" }), [current])).toEqual({
+      ok: true,
+      body: { display_order: 10000 },
+    });
+    for (const displayOrder of ["0", "10001", "1.5", "-1", "01"]) {
+      expect(columnPatch(current, draft(current, { displayOrder }), [current])).toEqual({
+        ok: false,
+        problem: "displayOrderInvalid",
+      });
+    }
   });
 
   it("sends editability and a form requirement together", () => {

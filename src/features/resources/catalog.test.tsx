@@ -470,6 +470,9 @@ describe("resource catalog", () => {
       await user.tab();
     }
     expect(removeLabel).toHaveFocus();
+    await user.unhover(visibility.closest("label") ?? visibility);
+    await user.hover(removeLabel);
+    expect(screen.getByRole("tooltip", { hidden: true })).toHaveTextContent(`${messages.removeLabel} en`);
     await user.click(visibility);
     await user.click(screen.getByRole("button", { name: messages.saveColumn }));
     expect(await screen.findByText(messages.columnSaved)).toBeInTheDocument();
@@ -482,6 +485,8 @@ describe("resource catalog", () => {
     expect(JSON.parse(String(visible.body))).toEqual({ is_visible: false });
     expect(new Headers(visible.headers).get("X-CSRF-Token")).toBe("csrf-test-value");
     await user.click(removeLabel);
+    expect(screen.queryByRole("button", { name: `${messages.removeLabel} en` })).not.toBeInTheDocument();
+    expect(calls(fetchMock).filter((call) => call.method === "PATCH")).toHaveLength(1);
     await user.click(screen.getByRole("button", { name: messages.saveColumn }));
     const patches = calls(fetchMock).filter((call) => call.method === "PATCH");
     const labels = patches[1];
@@ -547,6 +552,15 @@ describe("resource catalog", () => {
     const panel = await screen.findByRole("dialog", { name: "nombre" });
     expect(panel).toHaveTextContent(messages.sourcePosition);
     const order = await screen.findByLabelText(messages.displayOrder);
+    expect(order).toHaveAttribute("type", "number");
+    expect(order).toHaveAttribute("min", "1");
+    expect(order).toHaveAttribute("max", "10000");
+    expect(order).toHaveAttribute("step", "1");
+    await user.clear(order);
+    await user.type(order, "0");
+    await user.click(screen.getByRole("button", { name: messages.saveColumn }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(messages.displayOrderInvalid);
+    expect(calls(fetchMock).some((call) => call.method === "PATCH")).toBe(false);
     await user.clear(order);
     await user.type(order, "4");
     await user.click(screen.getByRole("checkbox", { name: messages.editable }));
@@ -562,7 +576,10 @@ describe("resource catalog", () => {
       is_editable: true,
       is_required: true,
     });
-    await user.click(screen.getByRole("button", { name: messages.cancel }));
+    const closePanel = screen.getByRole("button", { name: messages.closePanel });
+    await user.hover(closePanel);
+    expect(screen.getByRole("tooltip", { hidden: true })).toHaveTextContent(messages.closePanel);
+    await user.click(closePanel);
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     const geomRow = (await screen.findByRole("rowheader", { name: "geom" })).closest("tr");
     if (!geomRow) {
@@ -579,6 +596,45 @@ describe("resource catalog", () => {
     expect(JSON.parse(String(geometry.body))).toEqual({ is_primary_geometry: true });
     await user.keyboard("{Escape}");
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("confirms before discarding unsaved column changes", async () => {
+    const fetchMock = installFetch({
+      permissions: ["data_resources:manage", "data_resources:discover"],
+      handler: (url) => {
+        if (url.includes("/columns")) {
+          return jsonResponse(columnPage([column(), geomColumn()]));
+        }
+        return jsonResponse(registered());
+      },
+    });
+    const user = userEvent.setup();
+    renderAt("/admin/recursos?section=registered&resource=15&column=nombre");
+    await user.click(await screen.findByRole("checkbox", { name: messages.visibility }));
+    await user.keyboard("{Escape}");
+    expect(await screen.findByRole("alertdialog")).toHaveTextContent(messages.discardColumnBody);
+    await user.click(screen.getByRole("button", { name: messages.cancel }));
+    expect(screen.getByRole("dialog", { name: "nombre" })).toBeInTheDocument();
+    expect(screen.getByRole("checkbox", { name: messages.visibility })).not.toBeChecked();
+
+    await user.click(screen.getByRole("button", { name: messages.closePanel }));
+    expect(await screen.findByRole("alertdialog")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: messages.cancel }));
+
+    await user.click(screen.getByRole("link", { name: messages.records }));
+    expect(await screen.findByRole("alertdialog")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: messages.cancel }));
+    expect(screen.getByRole("dialog", { name: "nombre" })).toBeInTheDocument();
+
+    const geomRow = screen.getByRole("rowheader", { name: "geom" }).closest("tr");
+    if (!geomRow) {
+      throw new Error("Missing geometry row.");
+    }
+    await user.click(within(geomRow).getByRole("button", { name: messages.configureColumn }));
+    expect(await screen.findByRole("alertdialog")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: messages.confirm }));
+    expect(await screen.findByRole("dialog", { name: "geom" })).toBeInTheDocument();
+    expect(calls(fetchMock).some((call) => call.method === "PATCH")).toBe(false);
   });
 
   it("keeps a second geometry from becoming primary until the first is cleared", async () => {

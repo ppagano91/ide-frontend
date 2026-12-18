@@ -43,6 +43,8 @@ const codes: Record<string, MessageKey> = {
   sort_not_allowed: "sortNotAllowed",
   filter_not_allowed: "filterNotAllowed",
   geometry_unavailable: "geometryUnavailable",
+  query_timeout: "queryTimeout",
+  record_read_failed: "recordReadFailed",
 };
 
 export function describeResourceError(error: ApiError): string {

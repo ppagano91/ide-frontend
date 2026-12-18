@@ -1,7 +1,7 @@
 import { Braces, MapPinned, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { createPortal } from "react-dom";
 import { useSearchParams } from "react-router";
+import { SidePanel } from "../../components/SidePanel.tsx";
 import { HeaderHint } from "../../components/HeaderHint.tsx";
 import { IconButton } from "../../components/IconButton.tsx";
 import { StatusBadge } from "../../components/StatusBadge.tsx";
@@ -829,31 +829,16 @@ function FilterEditor({
 }
 
 function Inspector({ inspection, onClose }: { inspection: Inspection; onClose: () => void }) {
-  useEffect(() => {
-    function onKey(event: KeyboardEvent) {
-      if (event.key === "Escape") {
-        event.preventDefault();
-        onClose();
-      }
-    }
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, [onClose]);
-
-  return createPortal(
-    <aside className="side-panel" role="dialog" aria-modal="true" aria-labelledby="record-inspector-title">
+  return (
+    <SidePanel labelledBy="record-inspector-title" onClose={onClose}>
       <div className="toolbar">
         <div>
           <h2 id="record-inspector-title">{inspection.title}</h2>
           <p className="hint">{inspection.note}</p>
         </div>
-        <button type="button" className="button secondary" onClick={onClose}>
-          {text("cancel")}
-        </button>
       </div>
       <pre className="record-json">{inspection.body}</pre>
-    </aside>,
-    document.body,
+    </SidePanel>
   );
 }
 

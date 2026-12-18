@@ -290,6 +290,9 @@ export const messages = {
   addLabel: "Agregar etiqueta",
   addLabelAction: "Agregar",
   removeLabel: "Quitar etiqueta",
+  closePanel: "Cerrar panel",
+  discardColumnTitle: "Descartar cambios",
+  discardColumnBody: "Hay cambios sin guardar en esta columna.",
   visibility: "Visibilidad",
   visibilityHint: "Ocultar una columna es una preferencia de presentación. No restringe el acceso.",
   editable: "Editable",
@@ -381,6 +384,8 @@ export const messages = {
   sortNotAllowed: "Esa columna no se puede usar para ordenar.",
   filterNotAllowed: "El filtro no es compatible con la columna.",
   geometryUnavailable: "No se pudo leer la geometría como GeoJSON.",
+  queryTimeout: "La consulta de registros excedió el tiempo de espera.",
+  recordReadFailed: "No se pudieron leer los registros.",
   paginationUnstable: "Hay valores repetidos en este orden. Dos filas con el mismo valor pueden cambiar de página si los datos cambian.",
   inactiveSuffix: "inactivo",
 } as const;

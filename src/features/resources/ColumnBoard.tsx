@@ -1,10 +1,10 @@
 import { Pencil, X } from "lucide-react";
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { createPortal } from "react-dom";
-import { useSearchParams } from "react-router";
+import { useState, type FormEvent } from "react";
+import { useBlocker, useSearchParams } from "react-router";
 import { ConfirmDialog } from "../../components/ConfirmDialog.tsx";
 import { HeaderHint } from "../../components/HeaderHint.tsx";
 import { IconButton } from "../../components/IconButton.tsx";
+import { SidePanel } from "../../components/SidePanel.tsx";
 import { useToasts } from "../../components/toast-context.ts";
 import { useTooltip } from "../../components/use-tooltip.tsx";
 import { text, type MessageKey } from "../../i18n/messages.ts";
@@ -74,16 +74,15 @@ export function ColumnBoard({
         }
       />
       {selected ? (
-        <ColumnPanel onClose={closeColumn}>
+        <SidePanel labelledBy="column-panel-title" onClose={closeColumn}>
           <ColumnForm
             key={selected.name}
             resourceId={resource.id}
             column={selected}
             columns={columns}
-            onBack={closeColumn}
             onSaved={(saved) => onColumns(columns.map((item) => (item.name === saved.name ? saved : item)))}
           />
-        </ColumnPanel>
+        </SidePanel>
       ) : null}
     </section>
   );
@@ -160,22 +159,22 @@ function ColumnForm({
   resourceId,
   column,
   columns,
-  onBack,
   onSaved,
 }: {
   resourceId: number;
   column: ResourceColumn;
   columns: ResourceColumn[];
-  onBack: () => void;
   onSaved: (column: ResourceColumn) => void;
 }) {
   const { callApi } = useAuth();
   const [draft, setDraft] = useState<ColumnDraft>(() => draftFrom(column));
+  const [baseline, setBaseline] = useState<ColumnDraft>(() => draftFrom(column));
   const [language, setLanguage] = useState("");
   const [label, setLabel] = useState("");
   const [problem, setProblem] = useState<MessageKey | null>(null);
   const [pending, setPending] = useState(false);
   const toasts = useToasts();
+  const blocker = useBlocker(label.trim() !== "" || !sameDraft(draft, baseline));
   const blocked =
     !column.isPrimaryGeometry && columns.some((item) => item.name !== column.name && item.isPrimaryGeometry);
   const languageOptions = PREFERRED_LANGUAGES.filter((code) => !(code in draft.displayNames));
@@ -212,7 +211,9 @@ function ColumnForm({
         }),
       );
       onSaved(saved);
-      setDraft(draftFrom(saved));
+      const next = draftFrom(saved);
+      setDraft(next);
+      setBaseline(next);
       setProblem(null);
       toasts.success(text("columnSaved"));
     } catch (caught) {
@@ -226,16 +227,14 @@ function ColumnForm({
   }
 
   return (
-    <form className="form" onSubmit={(event) => void save(event)}>
+    <>
+    <form className="form" noValidate onSubmit={(event) => void save(event)}>
       <div className="toolbar">
         <div>
           <p className="eyebrow">{text("columnConfigTitle")}</p>
           <h3 id="column-panel-title">{column.name}</h3>
           <p className="hint">{column.dataType}</p>
         </div>
-        <button type="button" className="button secondary" onClick={onBack}>
-          {text("cancel")}
-        </button>
       </div>
       <dl className="detail-facts">
         <div>
@@ -335,7 +334,11 @@ function ColumnForm({
           {text("displayOrder")}
           <input
             id="column-order"
+            type="number"
             inputMode="numeric"
+            min={1}
+            max={10000}
+            step={1}
             value={draft.displayOrder}
             onChange={(event) => setDraft({ ...draft, displayOrder: event.target.value })}
           />
@@ -394,6 +397,16 @@ function ColumnForm({
         {pending ? text("working") : text("saveColumn")}
       </button>
     </form>
+    {blocker.state === "blocked" ? (
+      <ConfirmDialog
+        title={text("discardColumnTitle")}
+        description={text("discardColumnBody")}
+        pending={false}
+        onCancel={() => blocker.reset()}
+        onConfirm={() => blocker.proceed()}
+      />
+    ) : null}
+    </>
   );
 }
 
@@ -520,43 +533,17 @@ function SpatialConfig({
   );
 }
 
-function ColumnPanel({ onClose, children }: { onClose: () => void; children: ReactNode }) {
-  const panelRef = useRef<HTMLElement>(null);
-  const closeAction = useRef(onClose);
-
-  useEffect(() => {
-    closeAction.current = onClose;
-  });
-
-  useEffect(() => {
-    const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    panelRef.current?.focus();
-    function onKey(event: KeyboardEvent) {
-      if (event.key !== "Escape" || document.querySelector("[role='alertdialog']")) {
-        return;
-      }
-      event.preventDefault();
-      closeAction.current();
-    }
-    document.addEventListener("keydown", onKey);
-    return () => {
-      document.removeEventListener("keydown", onKey);
-      previous?.focus();
-    };
-  }, []);
-
-  return createPortal(
-    <aside
-      ref={panelRef}
-      className="side-panel"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="column-panel-title"
-      tabIndex={-1}
-    >
-      {children}
-    </aside>,
-    document.body,
+function sameDraft(left: ColumnDraft, right: ColumnDraft): boolean {
+  const leftNames = Object.keys(left.displayNames).sort();
+  const rightNames = Object.keys(right.displayNames).sort();
+  return (
+    leftNames.length === rightNames.length &&
+    leftNames.every((code, index) => code === rightNames[index] && left.displayNames[code] === right.displayNames[code]) &&
+    left.displayOrder === right.displayOrder &&
+    left.isVisible === right.isVisible &&
+    left.isEditable === right.isEditable &&
+    left.isRequired === right.isRequired &&
+    left.isPrimaryGeometry === right.isPrimaryGeometry
   );
 }
 
