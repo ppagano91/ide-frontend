@@ -518,6 +518,11 @@ describe("resource catalog", () => {
     expect(screen.getByText("pt")).toBeInTheDocument();
     expect(screen.getByText("Nome")).toBeInTheDocument();
     const language = screen.getByLabelText(messages.language);
+    for (const name of [messages.language, messages.labelText]) {
+      const control = screen.getByLabelText(name);
+      expect(control.closest("label")).toHaveClass("field");
+      expect(control.closest("label")).not.toHaveClass("field-narrow");
+    }
     expect(within(language).getByRole("option", { name: "es" })).toBeInTheDocument();
     expect(within(language).getByRole("option", { name: "en" })).toBeInTheDocument();
     await user.selectOptions(language, "en");
@@ -552,6 +557,12 @@ describe("resource catalog", () => {
     const panel = await screen.findByRole("dialog", { name: "nombre" });
     expect(panel).toHaveTextContent(messages.sourcePosition);
     const order = await screen.findByLabelText(messages.displayOrder);
+    expect(messages.saveColumn).toBe("Guardar");
+    for (const name of [messages.displayOrder, messages.requiredField]) {
+      const control = screen.getByLabelText(name);
+      expect(control.closest("label")).toHaveClass("field");
+      expect(control.closest("label")).not.toHaveClass("field-narrow");
+    }
     expect(order).toHaveAttribute("type", "number");
     expect(order).toHaveAttribute("min", "1");
     expect(order).toHaveAttribute("max", "10000");

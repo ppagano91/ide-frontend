@@ -24,6 +24,9 @@ describe("administrative layout styles", () => {
     expect(stylesheet).toContain(".row-actions");
     expect(stylesheet).toContain("flex-wrap: nowrap");
     expect(stylesheet).toContain(".side-panel");
+    expect(stylesheet).toContain(".side-panel > .panel-close");
+    expect(stylesheet).not.toContain("padding: 24px 72px 24px 24px");
+    expect(stylesheet).toContain(".side-panel .field");
     expect(stylesheet).toContain(".schema-list");
     expect(stylesheet).toContain(".filter-bar");
     expect(stylesheet).toContain("grid-template-columns: 1fr");

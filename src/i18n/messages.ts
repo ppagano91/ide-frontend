@@ -300,7 +300,7 @@ export const messages = {
   requiredUnset: "Sin definir",
   primaryGeometry: "Geometría principal",
   primaryGeometryHint: "Solo puede haber una geometría principal. Quite la marca actual antes de elegir otra.",
-  saveColumn: "Guardar columna",
+  saveColumn: "Guardar",
   columnSaved: "La columna quedó actualizada.",
   columnUnchanged: "No hay cambios para guardar.",
   structurallyNotEditable: "Esta columna no puede marcarse como editable.",

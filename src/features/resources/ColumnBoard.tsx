@@ -330,7 +330,7 @@ function ColumnForm({
       </section>
       <section className="panel-section">
         <h4>{text("presentationSection")}</h4>
-        <label className="field field-narrow" htmlFor="column-order">
+        <label className="field" htmlFor="column-order">
           {text("displayOrder")}
           <input
             id="column-order"
