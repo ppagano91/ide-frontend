@@ -39,6 +39,10 @@ const codes: Record<string, MessageKey> = {
   srid_unavailable: "sridUnavailable",
   resource_inactive: "resourceInactiveError",
   resource_not_valid: "resourceNotValid",
+  unstable_order: "unstableOrder",
+  sort_not_allowed: "sortNotAllowed",
+  filter_not_allowed: "filterNotAllowed",
+  geometry_unavailable: "geometryUnavailable",
 };
 
 export function describeResourceError(error: ApiError): string {

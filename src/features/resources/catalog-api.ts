@@ -74,9 +74,13 @@ export type ColumnPatchResult =
   | { ok: true; body: Record<string, unknown> | null }
   | { ok: false; problem: MessageKey };
 
-export function registeredResourcesPath(offset: number, sourceId: number | null): string {
+export function registeredResourcesPath(
+  offset: number,
+  sourceId: number | null,
+  limit = REGISTERED_PAGE_SIZE,
+): string {
   const params = new URLSearchParams({
-    limit: String(REGISTERED_PAGE_SIZE),
+    limit: String(limit),
     offset: String(offset),
   });
   if (sourceId !== null) {

@@ -1,8 +1,8 @@
-import { Eye, Plug, Power, PowerOff, RefreshCw } from "lucide-react";
+import { Eye, Plug, Power, PowerOff, RefreshCw, Rows3 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { useLocation, useSearchParams } from "react-router";
 import { ConfirmDialog } from "../../components/ConfirmDialog.tsx";
-import { IconButton } from "../../components/IconButton.tsx";
+import { IconButton, IconLink } from "../../components/IconButton.tsx";
 import { StatusBadge } from "../../components/StatusBadge.tsx";
 import { validationTone } from "../../components/validation-tone.ts";
 import { useToasts } from "../../components/toast-context.ts";
@@ -525,6 +525,11 @@ function ResourceDetail({ resourceId }: { resourceId: number }) {
                 <Power aria-hidden="true" size={18} />
               </IconButton>
             )}
+            {canDiscover && resource.isActive ? (
+              <IconLink label={text("queryRecords")} to={`/admin/registros?resource=${resource.id}`}>
+                <Rows3 aria-hidden="true" size={18} />
+              </IconLink>
+            ) : null}
             <IconButton
               label={text("refresh")}
               onClick={() => {

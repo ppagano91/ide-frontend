@@ -9,6 +9,10 @@ export function formatTimestamp(value: string): string {
   }).format(date);
 }
 
+export function pagePosition(current: number, pages: number): string {
+  return `Página ${current} de ${pages}`;
+}
+
 export function pageRange(offset: number, limit: number, total: number): string {
   if (total === 0) {
     return "0–0 de 0";
