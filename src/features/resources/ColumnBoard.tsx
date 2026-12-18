@@ -401,6 +401,7 @@ function ColumnForm({
       <ConfirmDialog
         title={text("discardColumnTitle")}
         description={text("discardColumnBody")}
+        confirmLabel={text("discard")}
         pending={false}
         onCancel={() => blocker.reset()}
         onConfirm={() => blocker.proceed()}
@@ -524,6 +525,7 @@ function SpatialConfig({
         <ConfirmDialog
           title={text("clearSridTitle")}
           description={text("clearSridBody")}
+          confirmLabel={text("clearDisplaySrid")}
           pending={pending}
           onCancel={() => setClearing(false)}
           onConfirm={() => void clear()}

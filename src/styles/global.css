@@ -331,6 +331,10 @@ code {
   gap: 12px;
 }
 
+.modal .actions {
+  justify-content: flex-end;
+}
+
 .alert {
   margin: 0;
   padding: 12px 14px;
@@ -359,6 +363,10 @@ code {
   justify-content: space-between;
   align-items: flex-start;
   gap: 16px;
+}
+
+.toolbar .row-actions h1 {
+  margin: 0;
 }
 
 .form {

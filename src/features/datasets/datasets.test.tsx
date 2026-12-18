@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -121,6 +121,11 @@ describe("datasets", () => {
     expect(await screen.findByRole("heading", { name: "Parcelas" })).toBeInTheDocument();
     expect(screen.getByText(messages.datasetResourceInactive)).toBeInTheDocument();
     expect(screen.getByText(messages.datasetSourceInactive)).toBeInTheDocument();
+    const back = screen.getByRole("link", { name: messages.back });
+    await user.hover(back);
+    expect(screen.getByRole("tooltip", { hidden: true })).toHaveTextContent(messages.back);
+    await user.click(back);
+    expect(await screen.findByRole("heading", { name: messages.datasetsTitle })).toBeInTheDocument();
   });
 
   it("shows an empty list", async () => {
@@ -235,7 +240,7 @@ describe("datasets", () => {
     renderAt("/admin/datasets/9");
     await user.click(await screen.findByRole("button", { name: messages.activateDataset }));
     expect(screen.getByRole("alertdialog")).toHaveTextContent(messages.datasetStatusBody);
-    await user.click(screen.getByRole("button", { name: messages.confirm }));
+    await user.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: messages.activateDataset }));
     expect(await screen.findByText(messages.datasetSaved)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: messages.deactivateDataset })).toBeInTheDocument();
   });

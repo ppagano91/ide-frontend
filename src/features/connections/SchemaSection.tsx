@@ -242,6 +242,7 @@ export function SchemaSection({ source }: { source: DataSource }) {
         <ConfirmDialog
           title={text("disableSchemaTitle")}
           description={`${disableTarget}. ${text("disableSchemaBody")}`}
+          confirmLabel={text("disableSchema")}
           pending={pending}
           onCancel={() => setDisableTarget(null)}
           onConfirm={() => void disable(disableTarget)}

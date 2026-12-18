@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
-import { Link, useParams } from "react-router";
+import { useParams } from "react-router";
+import { BackLink } from "../../components/BackLink.tsx";
 import { ConfirmDialog } from "../../components/ConfirmDialog.tsx";
 import { StatusBadge } from "../../components/StatusBadge.tsx";
 import { useToasts } from "../../components/toast-context.ts";
@@ -119,10 +120,10 @@ export function DatasetDetailPage() {
   return (
     <section className="panel">
       <div className="toolbar">
-        <h1>{dataset ? dataset.name : text("datasetsTitle")}</h1>
-        <Link to="/admin/datasets" className="button secondary">
-          {text("backToDatasets")}
-        </Link>
+        <div className="row-actions">
+          <BackLink to="/admin/datasets" />
+          <h1>{dataset ? dataset.name : text("datasetsTitle")}</h1>
+        </div>
       </div>
       {error ? (
         <p className="alert" role="alert">
@@ -193,6 +194,11 @@ export function DatasetDetailPage() {
           title={confirm === "status" ? text("datasetStatusTitle") : text("datasetVisibilityTitle")}
           description={
             confirm === "status" ? text("datasetStatusBody") : text("datasetVisibilityBody")
+          }
+          confirmLabel={
+            confirm === "status"
+              ? text(dataset.status === "ACTIVE" ? "deactivateDataset" : "activateDataset")
+              : text(dataset.visibility === "PUBLIC" ? "makeDatasetPrivate" : "makeDatasetPublic")
           }
           pending={pending}
           onCancel={() => setConfirm(null)}

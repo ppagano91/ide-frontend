@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { Link, useNavigate } from "react-router";
+import { useNavigate } from "react-router";
+import { BackLink } from "../../components/BackLink.tsx";
 import { useToasts } from "../../components/toast-context.ts";
 import { text } from "../../i18n/messages.ts";
 import { asApiError } from "../../services/api/errors.ts";
@@ -44,10 +45,10 @@ export function DatasetCreatePage() {
   return (
     <section className="panel">
       <div className="toolbar">
-        <h1>{text("createDataset")}</h1>
-        <Link to="/admin/datasets" className="button secondary">
-          {text("backToDatasets")}
-        </Link>
+        <div className="row-actions">
+          <BackLink to="/admin/datasets" />
+          <h1>{text("createDataset")}</h1>
+        </div>
       </div>
       <DatasetForm pending={pending} submitLabel={text("createDataset")} onSubmit={(draft) => void submit(draft)} />
     </section>
