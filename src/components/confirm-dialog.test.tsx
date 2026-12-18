@@ -17,8 +17,8 @@ describe("confirm dialog", () => {
         <button type="button">Origen</button>
         <ConfirmDialog
           title="Eliminar conexión"
-          description="Se elimina la conexión."
-          confirmLabel={messages.deleteConnection}
+          description="¿Querés eliminar esta conexión?"
+          confirmLabel={messages.delete}
           pending={false}
           danger
           onConfirm={onConfirm}
@@ -29,7 +29,7 @@ describe("confirm dialog", () => {
     const dialog = screen.getByRole("alertdialog", { name: "Eliminar conexión" });
     expect(dialog).toHaveAttribute("aria-modal", "true");
     const cancel = screen.getByRole("button", { name: messages.cancel });
-    const confirm = screen.getByRole("button", { name: messages.deleteConnection });
+    const confirm = screen.getByRole("button", { name: messages.delete });
     expect(cancel).toHaveFocus();
     expect(cancel.className).toContain("secondary");
     expect(confirm.className).toContain("danger");
@@ -49,7 +49,7 @@ describe("confirm dialog", () => {
     render(
       <ConfirmDialog
         title="Activar recurso"
-        description="Activar vuelve a verificar la relación."
+        description="¿Querés activar este recurso?"
         confirmLabel={messages.activate}
         pending
         onConfirm={onConfirm}

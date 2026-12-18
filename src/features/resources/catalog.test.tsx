@@ -251,7 +251,7 @@ describe("resource catalog", () => {
       throw new Error("Missing relation row.");
     }
     await user.click(await within(row).findByRole("button", { name: messages.registerResource }));
-    await user.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: messages.registerResource }));
+    await user.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: messages.register }));
     expect(await screen.findByText(messages.registeredNotice)).toBeInTheDocument();
     expect(await screen.findByText(messages.resourceInactiveState)).toBeInTheDocument();
     const posts = calls(fetchMock).filter((call) => call.method === "POST");
@@ -304,7 +304,9 @@ describe("resource catalog", () => {
       throw new Error("Missing relation row.");
     }
     await user.click(within(row).getByRole("button", { name: messages.registerResource }));
-    expect(screen.getByRole("alertdialog", { name: messages.registerTitle })).toBeInTheDocument();
+    const dialog = screen.getByRole("alertdialog", { name: messages.registerTitle });
+    expect(dialog).toHaveTextContent(messages.registerBody);
+    expect(within(dialog).getByRole("button", { name: messages.register })).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: messages.cancel }));
     expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
     expect(calls(fetchMock).some((call) => call.method !== "GET")).toBe(false);
@@ -343,7 +345,7 @@ describe("resource catalog", () => {
       throw new Error("Missing relation row.");
     }
     await user.click(await within(row).findByRole("button", { name: messages.registerResource }));
-    await user.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: messages.registerResource }));
+    await user.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: messages.register }));
     expect(await screen.findByRole("alert")).toHaveTextContent(messages.resourceConflict);
     expect(screen.getByRole("alert")).not.toHaveTextContent("already registered");
     expect(calls(fetchMock).filter((call) => call.method === "POST")).toHaveLength(1);
@@ -419,10 +421,10 @@ describe("resource catalog", () => {
     renderAt("/admin/recursos?section=registered&resource=15");
     expect(screen.queryByRole("button", { name: messages.deactivateResource })).not.toBeInTheDocument();
     await user.click(await screen.findByRole("button", { name: messages.activateResource }));
-    await user.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: messages.activateResource }));
+    await user.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: messages.activate }));
     expect(await screen.findByText(messages.resourceActivatedNotice)).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: messages.deactivateResource }));
-    await user.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: messages.deactivateResource }));
+    await user.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: messages.deactivate }));
     expect(await screen.findByText(messages.resourceDeactivatedNotice)).toBeInTheDocument();
     const patches = calls(fetchMock).filter((call) => call.method === "PATCH");
     expect(patches.map((call) => JSON.parse(String(call.body)))).toEqual([
@@ -700,7 +702,7 @@ describe("resource catalog", () => {
     await user.click(screen.getByRole("button", { name: messages.saveDisplaySrid }));
     expect(await screen.findByText(messages.displaySridSaved)).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: messages.clearDisplaySrid }));
-    await user.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: messages.clearDisplaySrid }));
+    await user.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: messages.reset }));
     expect(await screen.findByText(messages.displaySridCleared)).toBeInTheDocument();
     const patches = calls(fetchMock).filter((call) => call.method === "PATCH");
     expect(patches.map((call) => JSON.parse(String(call.body)))).toEqual([

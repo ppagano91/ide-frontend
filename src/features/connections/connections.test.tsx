@@ -373,7 +373,7 @@ describe("connection administration", () => {
     await user.type(field, "clave-nueva");
     await user.click(screen.getByRole("button", { name: messages.replaceCredential }));
     await user.click(
-      within(screen.getByRole("alertdialog")).getByRole("button", { name: messages.replaceCredential }),
+      within(screen.getByRole("alertdialog")).getByRole("button", { name: messages.replace }),
     );
     expect(await screen.findByText(messages.connectionDeactivated)).toBeInTheDocument();
     expect(screen.getByLabelText(messages.password)).toHaveValue("");
@@ -398,7 +398,7 @@ describe("connection administration", () => {
     renderAt("/admin/conexiones/7");
     await user.click(await screen.findByRole("button", { name: messages.deleteConnection }));
     await user.click(
-      within(screen.getByRole("alertdialog")).getByRole("button", { name: messages.deleteConnection }),
+      within(screen.getByRole("alertdialog")).getByRole("button", { name: messages.delete }),
     );
     expect(await screen.findByText(messages.connectionDeleted)).toBeInTheDocument();
     expect(await screen.findByText(messages.connectionsEmpty)).toBeInTheDocument();
@@ -422,7 +422,7 @@ describe("connection administration", () => {
     renderAt("/admin/conexiones/7");
     await user.click(await screen.findByRole("button", { name: messages.deleteConnection }));
     await user.click(
-      within(screen.getByRole("alertdialog")).getByRole("button", { name: messages.deleteConnection }),
+      within(screen.getByRole("alertdialog")).getByRole("button", { name: messages.delete }),
     );
     expect(await screen.findByRole("alert")).toHaveTextContent(messages.sourceInUse);
     expect(screen.getByRole("heading", { name: "catastro" })).toBeInTheDocument();

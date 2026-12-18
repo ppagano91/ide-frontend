@@ -48,4 +48,4 @@ npm run typecheck
 npm run build
 ```
 
-Las pruebas no llaman a FastAPI, PostgreSQL ni Keycloak, y no modifican conexiones, esquemas ni tablas geográficas. La última corrida fue `134 passed`. Lint, TypeScript y la compilación de producción terminaron sin errores.
+Las pruebas no llaman a FastAPI, PostgreSQL ni Keycloak, y no modifican conexiones, esquemas ni tablas geográficas. La última corrida fue `135 passed`. Lint, TypeScript y la compilación de producción terminaron sin errores.

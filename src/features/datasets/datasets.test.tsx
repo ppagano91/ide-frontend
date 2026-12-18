@@ -239,7 +239,12 @@ describe("datasets", () => {
     const user = userEvent.setup();
     renderAt("/admin/datasets/9");
     await user.click(await screen.findByRole("button", { name: messages.activateDataset }));
-    expect(screen.getByRole("alertdialog")).toHaveTextContent(messages.datasetStatusBody);
+    const dialog = screen.getByRole("alertdialog", { name: messages.datasetActivateTitle });
+    expect(dialog).toHaveTextContent(messages.datasetActivateBody);
+    await user.click(within(dialog).getByRole("button", { name: messages.cancel }));
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: messages.activateDataset })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: messages.activateDataset }));
     await user.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: messages.activateDataset }));
     expect(await screen.findByText(messages.datasetSaved)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: messages.deactivateDataset })).toBeInTheDocument();

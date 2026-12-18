@@ -613,7 +613,7 @@ export function ResourcesPage() {
         <ConfirmDialog
           title={text("registerTitle")}
           description={text("registerBody")}
-          confirmLabel={text("registerResource")}
+          confirmLabel={text("register")}
           pending={registering}
           onCancel={() => setPendingObject(null)}
           onConfirm={() => void registerObject()}

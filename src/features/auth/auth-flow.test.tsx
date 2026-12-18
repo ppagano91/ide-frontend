@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -320,6 +320,10 @@ describe("browser session", () => {
     const user = userEvent.setup();
     renderAt("/");
     await user.click(await screen.findByRole("button", { name: messages.logout }));
+    const dialog = await screen.findByRole("alertdialog", { name: messages.logout });
+    expect(dialog).toHaveTextContent(messages.logoutBody);
+    expect(fetchMock.mock.calls.filter((call) => String(call[0]).includes("/auth/logout"))).toHaveLength(0);
+    await user.click(within(dialog).getByRole("button", { name: messages.logout }));
     expect(navigateTo).toHaveBeenCalledWith(endSessionUrl);
     const logoutCall = fetchMock.mock.calls.find((call) =>
       String(call[0]).endsWith("/api/v1/auth/logout"),
@@ -333,6 +337,42 @@ describe("browser session", () => {
     expect(fetchMock.mock.calls.filter((call) => String(call[0]).includes("/auth/logout"))).toHaveLength(
       1,
     );
+  });
+
+  it("cancels logout and sends only one request after confirmation", async () => {
+    let release: (value: Response) => void = () => undefined;
+    const pending = new Promise<Response>((resolve) => {
+      release = resolve;
+    });
+    const fetchMock = installFetch({
+      session: () => jsonResponse(sessionBody(["data_sources:manage"])),
+      me: () => jsonResponse(userBody(["data_sources:manage"])),
+      logout: () => pending,
+    });
+    const user = userEvent.setup();
+    renderAt("/");
+    await user.click(await screen.findByRole("button", { name: messages.logout }));
+    await user.click(screen.getByRole("button", { name: messages.cancel }));
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+    expect(fetchMock.mock.calls.filter((call) => String(call[0]).includes("/auth/logout"))).toHaveLength(0);
+
+    await user.click(screen.getByRole("button", { name: messages.logout }));
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+    expect(fetchMock.mock.calls.filter((call) => String(call[0]).includes("/auth/logout"))).toHaveLength(0);
+    expect(navigateTo).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole("button", { name: messages.logout }));
+    await user.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: messages.logout }));
+    const working = await screen.findByRole("button", { name: messages.working });
+    expect(working).toBeDisabled();
+    await user.click(working);
+    expect(fetchMock.mock.calls.filter((call) => String(call[0]).includes("/auth/logout"))).toHaveLength(1);
+    release(jsonResponse({ end_session_url: endSessionUrl }));
+    await vi.waitFor(() => {
+      expect(navigateTo).toHaveBeenCalledWith(endSessionUrl);
+    });
+    expect(fetchMock.mock.calls.filter((call) => String(call[0]).includes("/auth/logout"))).toHaveLength(1);
   });
 
   it("keeps the session when logout is rejected with 403", async () => {
@@ -354,6 +394,7 @@ describe("browser session", () => {
     const user = userEvent.setup();
     renderAt("/");
     await user.click(await screen.findByRole("button", { name: messages.logout }));
+    await user.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: messages.logout }));
     expect(await screen.findByRole("alert")).toHaveTextContent(messages.csrfRequired);
     expect(screen.getByRole("button", { name: messages.logout })).toBeInTheDocument();
     expect(screen.getByText(messages.accountName)).toBeInTheDocument();
@@ -370,6 +411,7 @@ describe("browser session", () => {
     const user = userEvent.setup();
     renderAt("/");
     await user.click(await screen.findByRole("button", { name: messages.logout }));
+    await user.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: messages.logout }));
     expect(await screen.findByRole("alert")).toHaveTextContent(messages.invalidResponse);
     expect(navigateTo).not.toHaveBeenCalled();
   });

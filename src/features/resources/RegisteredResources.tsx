@@ -546,7 +546,7 @@ function ResourceDetail({ resourceId }: { resourceId: number }) {
             <ConfirmDialog
               title={text(confirm === "activate" ? "activateResourceTitle" : "deactivateResourceTitle")}
               description={text(confirm === "activate" ? "activateResourceBody" : "deactivateResourceBody")}
-              confirmLabel={text(confirm === "activate" ? "activateResource" : "deactivateResource")}
+              confirmLabel={text(confirm === "activate" ? "activate" : "deactivate")}
               pending={pending}
               onCancel={() => setConfirm(null)}
               onConfirm={() => void changeStatus(confirm === "activate")}

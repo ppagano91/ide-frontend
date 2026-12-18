@@ -156,7 +156,9 @@ describe("authorized schemas", () => {
     const user = userEvent.setup();
     renderDetail();
     await user.click(await screen.findByRole("button", { name: messages.disableSchema }));
-    await user.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: messages.disableSchema }));
+    const dialog = screen.getByRole("alertdialog", { name: messages.disableSchemaTitle });
+    expect(dialog).toHaveTextContent(messages.disableSchemaBody);
+    await user.click(within(dialog).getByRole("button", { name: messages.disableSchema }));
     const put = await vi.waitFor(() => {
       const call = fetchMock.mock.calls.find((entry) => (entry[1] as RequestInit | undefined)?.method === "PUT");
       expect(call).toBeDefined();

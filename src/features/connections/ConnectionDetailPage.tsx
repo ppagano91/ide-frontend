@@ -351,7 +351,7 @@ export function ConnectionDetailPage() {
               <ConfirmDialog
                 title={text("replaceCredentialTitle")}
                 description={text("replaceCredentialBody")}
-                confirmLabel={text("replaceCredential")}
+                confirmLabel={text("replace")}
                 pending={busy !== null}
                 onCancel={() => setConfirm(null)}
                 onConfirm={() =>
@@ -386,7 +386,7 @@ export function ConnectionDetailPage() {
               <ConfirmDialog
                 title={text("deleteTitle")}
                 description={text("deleteBody")}
-                confirmLabel={text("deleteConnection")}
+                confirmLabel={text("delete")}
                 pending={busy !== null}
                 danger
                 onCancel={() => setConfirm(null)}

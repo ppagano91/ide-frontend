@@ -191,9 +191,15 @@ export function DatasetDetailPage() {
       ) : null}
       {confirm && dataset ? (
         <ConfirmDialog
-          title={confirm === "status" ? text("datasetStatusTitle") : text("datasetVisibilityTitle")}
+          title={
+            confirm === "status"
+              ? text(dataset.status === "ACTIVE" ? "datasetDeactivateTitle" : "datasetActivateTitle")
+              : text(dataset.visibility === "PUBLIC" ? "datasetPrivateTitle" : "datasetPublicTitle")
+          }
           description={
-            confirm === "status" ? text("datasetStatusBody") : text("datasetVisibilityBody")
+            confirm === "status"
+              ? text(dataset.status === "ACTIVE" ? "datasetDeactivateBody" : "datasetActivateBody")
+              : text(dataset.visibility === "PUBLIC" ? "datasetPrivateBody" : "datasetPublicBody")
           }
           confirmLabel={
             confirm === "status"

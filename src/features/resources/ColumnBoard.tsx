@@ -525,7 +525,7 @@ function SpatialConfig({
         <ConfirmDialog
           title={text("clearSridTitle")}
           description={text("clearSridBody")}
-          confirmLabel={text("clearDisplaySrid")}
+          confirmLabel={text("reset")}
           pending={pending}
           onCancel={() => setClearing(false)}
           onConfirm={() => void clear()}
