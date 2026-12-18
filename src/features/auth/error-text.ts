@@ -48,7 +48,25 @@ const codes: Record<string, MessageKey> = {
   dataset_code_conflict: "datasetCodeConflict",
   dataset_resource_conflict: "datasetResourceConflict",
   dataset_link_locked: "datasetLinkLocked",
+  profile_code_conflict: "profileCodeConflict",
+  last_admin: "lastAdmin",
+  permission_escalation: "permissionEscalation",
+  user_disabled: "userDisabled",
 };
+
+export function describeUserError(error: ApiError): string {
+  if (error.code === "not_found") {
+    return text("userMissing");
+  }
+  return describeError(error);
+}
+
+export function describeProfileError(error: ApiError): string {
+  if (error.code === "not_found") {
+    return text("profileMissing");
+  }
+  return describeError(error);
+}
 
 export function describeDatasetError(error: ApiError): string {
   if (error.code === "not_found") {

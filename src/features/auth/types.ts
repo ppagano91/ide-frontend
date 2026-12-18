@@ -4,6 +4,7 @@ export type AuthUser = {
   displayName: string | null;
   permissions: readonly string[];
   expiresAt: string | null;
+  isActive: boolean;
 };
 
 export type SessionSnapshot =
@@ -16,6 +17,7 @@ export type SessionSnapshot =
       csrfToken: string;
       expiresAt: string | null;
       displayName: string | null;
+      isActive: boolean;
     };
 
 export type CurrentUser = {
@@ -23,4 +25,5 @@ export type CurrentUser = {
   issuer: string;
   displayName: string | null;
   permissions: readonly string[];
+  isActive: boolean;
 };

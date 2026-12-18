@@ -6,7 +6,9 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   Rows3,
+  Shield,
   Table2,
+  Users,
   X,
 } from "lucide-react";
 import { useState, type ComponentType } from "react";
@@ -61,6 +63,20 @@ const items: NavItem[] = [
     end: false,
     icon: Rows3,
     permissions: [PERMISSIONS.dataResourcesDiscover],
+  },
+  {
+    to: "/admin/usuarios",
+    label: text("users"),
+    end: false,
+    icon: Users,
+    permissions: [PERMISSIONS.usersManage],
+  },
+  {
+    to: "/admin/perfiles",
+    label: text("profiles"),
+    end: false,
+    icon: Shield,
+    permissions: [PERMISSIONS.profilesManage],
   },
 ];
 

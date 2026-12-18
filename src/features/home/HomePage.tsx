@@ -32,6 +32,8 @@ export function HomePage() {
               </dd>
             </>
           ) : null}
+          <dt>{text("datasetStatus")}</dt>
+          <dd>{user.isActive ? text("userActive") : text("userInactive")}</dd>
           <dt>{text("permissions")}</dt>
           <dd>
             {user.permissions.length === 0 ? (

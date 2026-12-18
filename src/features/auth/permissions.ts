@@ -5,6 +5,8 @@ export const PERMISSIONS = {
   dataResourcesDiscover: "data_resources:discover",
   dataResourcesManage: "data_resources:manage",
   datasetsManage: "datasets:manage",
+  usersManage: "users:manage",
+  profilesManage: "profiles:manage",
 } as const;
 
 const labels: Record<string, MessageKey> = {
@@ -12,6 +14,8 @@ const labels: Record<string, MessageKey> = {
   [PERMISSIONS.dataResourcesDiscover]: "permissionDiscover",
   [PERMISSIONS.dataResourcesManage]: "permissionResources",
   [PERMISSIONS.datasetsManage]: "permissionDatasets",
+  [PERMISSIONS.usersManage]: "permissionUsers",
+  [PERMISSIONS.profilesManage]: "permissionProfiles",
 };
 
 export function hasAnyPermission(

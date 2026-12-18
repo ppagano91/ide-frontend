@@ -1,0 +1,198 @@
+import { useCallback, useEffect, useState } from "react";
+import { useParams } from "react-router";
+import { BackLink } from "../../components/BackLink.tsx";
+import { ConfirmDialog } from "../../components/ConfirmDialog.tsx";
+import { StatusBadge } from "../../components/StatusBadge.tsx";
+import { useToasts } from "../../components/toast-context.ts";
+import { text } from "../../i18n/messages.ts";
+import { ApiError, asApiError, isAbortError } from "../../services/api/errors.ts";
+import { describeUserError } from "../auth/error-text.ts";
+import { useAuth } from "../auth/auth-state.ts";
+import { parseProfiles, parseUser, type AccessProfile, type AccessUser } from "./api.ts";
+
+export function UserDetailPage() {
+  const { userId } = useParams();
+  const id = Number(userId);
+  const { callApi, refresh } = useAuth();
+  const toasts = useToasts();
+  const [user, setUser] = useState<AccessUser | null>(null);
+  const [profiles, setProfiles] = useState<AccessProfile[]>([]);
+  const [error, setError] = useState<ApiError | null>(null);
+  const [confirm, setConfirm] = useState<"status" | number | null>(null);
+  const [pending, setPending] = useState(false);
+
+  const load = useCallback(
+    async (signal: AbortSignal) => {
+      try {
+        const [detail, catalog] = await Promise.all([
+          callApi({ path: `/api/v1/users/${id}`, signal }),
+          callApi({ path: "/api/v1/profiles", signal }),
+        ]);
+        if (signal.aborted) {
+          return;
+        }
+        setUser(parseUser(detail));
+        setProfiles(parseProfiles(catalog));
+        setError(null);
+      } catch (caught) {
+        if (signal.aborted || isAbortError(caught)) {
+          return;
+        }
+        const apiError = asApiError(caught);
+        if (apiError.kind === "unauthorized") {
+          return;
+        }
+        setError(apiError);
+      }
+    },
+    [callApi, id],
+  );
+
+  useEffect(() => {
+    const controller = new AbortController();
+    // oxlint-disable-next-line react/set-state-in-effect
+    void load(controller.signal);
+    return () => controller.abort();
+  }, [load]);
+
+  async function changeStatus() {
+    if (!user) {
+      return;
+    }
+    setPending(true);
+    try {
+      const saved = parseUser(
+        await callApi({
+          method: "PATCH",
+          path: `/api/v1/users/${user.id}/status`,
+          body: { is_active: !user.isActive },
+        }),
+      );
+      setUser(saved);
+      setConfirm(null);
+      toasts.success(text("userSaved"));
+      await refresh();
+    } catch (caught) {
+      toasts.error(describeUserError(asApiError(caught)));
+    } finally {
+      setPending(false);
+    }
+  }
+
+  async function changeProfile(profileId: number, assign: boolean) {
+    if (!user) {
+      return;
+    }
+    setPending(true);
+    try {
+      const saved = parseUser(
+        await callApi({
+          method: assign ? "PUT" : "DELETE",
+          path: `/api/v1/users/${user.id}/profiles/${profileId}`,
+        }),
+      );
+      setUser(saved);
+      setConfirm(null);
+      toasts.success(text("userSaved"));
+      await refresh();
+    } catch (caught) {
+      toasts.error(describeUserError(asApiError(caught)));
+    } finally {
+      setPending(false);
+    }
+  }
+
+  if (!Number.isInteger(id) || id < 1) {
+    return <p className="alert">{text("userMissing")}</p>;
+  }
+
+  const assigned = new Set(user?.profiles.map((profile) => profile.id) ?? []);
+
+  return (
+    <section className="panel">
+      <div className="toolbar">
+        <div className="row-actions">
+          <BackLink to="/admin/usuarios" />
+          <h1>{user ? (user.displayName ?? user.subject) : text("usersTitle")}</h1>
+        </div>
+      </div>
+      {error ? (
+        <p className="alert" role="alert">
+          {describeUserError(error)}
+        </p>
+      ) : null}
+      {user ? (
+        <>
+          <dl className="facts">
+            <dt>{text("userEmail")}</dt>
+            <dd>{user.email ?? "—"}</dd>
+            <dt>{text("subject")}</dt>
+            <dd>{user.subject}</dd>
+            <dt>{text("datasetStatus")}</dt>
+            <dd>
+              <StatusBadge tone={user.isActive ? "ok" : "muted"}>
+                {user.isActive ? text("userActive") : text("userInactive")}
+              </StatusBadge>
+            </dd>
+            <dt>{text("permissions")}</dt>
+            <dd>
+              {user.permissions.length === 0 ? text("userNoPermissions") : user.permissions.join(", ")}
+            </dd>
+          </dl>
+          <div className="actions">
+            <button type="button" className="button secondary" onClick={() => setConfirm("status")}>
+              {user.isActive ? text("disableUser") : text("enableUser")}
+            </button>
+          </div>
+          <h2>{text("userProfiles")}</h2>
+          {profiles.length === 0 ? <p>{text("userNoProfiles")}</p> : null}
+          <ul>
+            {profiles.map((profile) => (
+              <li key={profile.id} className="row-actions">
+                <span>{profile.name}</span>
+                {assigned.has(profile.id) ? (
+                  <button
+                    type="button"
+                    className="button secondary"
+                    onClick={() => setConfirm(profile.id)}
+                  >
+                    {text("removeProfile")}
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    className="button secondary"
+                    disabled={pending}
+                    onClick={() => void changeProfile(profile.id, true)}
+                  >
+                    {text("assignProfile")}
+                  </button>
+                )}
+              </li>
+            ))}
+          </ul>
+        </>
+      ) : null}
+      {confirm === "status" && user ? (
+        <ConfirmDialog
+          title={user.isActive ? text("disableUserTitle") : text("enableUserTitle")}
+          description={user.isActive ? text("disableUserBody") : text("enableUserBody")}
+          confirmLabel={user.isActive ? text("disableUser") : text("enableUser")}
+          pending={pending}
+          onCancel={() => setConfirm(null)}
+          onConfirm={() => void changeStatus()}
+        />
+      ) : null}
+      {typeof confirm === "number" ? (
+        <ConfirmDialog
+          title={text("removeProfileTitle")}
+          description={text("removeProfileBody")}
+          confirmLabel={text("removeProfile")}
+          pending={pending}
+          onCancel={() => setConfirm(null)}
+          onConfirm={() => void changeProfile(confirm, false)}
+        />
+      ) : null}
+    </section>
+  );
+}

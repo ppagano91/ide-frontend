@@ -42,7 +42,8 @@ export function parseSession(value: unknown): SessionSnapshot {
   const issuer = requiredText(value.issuer);
   const csrfToken = requiredText(value.csrf_token);
   const permissions = stringList(value.permissions);
-  if (!subject || !issuer || !csrfToken || !permissions) {
+  const isActive = activeFlag(value.is_active);
+  if (!subject || !issuer || !csrfToken || !permissions || isActive === null) {
     throw invalidResponse();
   }
   const expiresAt = value.expires_at;
@@ -50,10 +51,11 @@ export function parseSession(value: unknown): SessionSnapshot {
     authenticated: true,
     subject,
     issuer,
-    permissions,
+    permissions: isActive ? permissions : [],
     csrfToken,
     expiresAt: typeof expiresAt === "string" && expiresAt !== "" ? expiresAt : null,
     displayName: presentationName(value.display_name),
+    isActive,
   };
 }
 
@@ -64,10 +66,24 @@ export function parseCurrentUser(value: unknown): CurrentUser {
   const subject = requiredText(value.subject);
   const issuer = requiredText(value.issuer);
   const permissions = stringList(value.permissions);
-  if (!subject || !issuer || !permissions) {
+  const isActive = activeFlag(value.is_active);
+  if (!subject || !issuer || !permissions || isActive === null) {
     throw invalidResponse();
   }
-  return { subject, issuer, permissions, displayName: presentationName(value.display_name) };
+  return {
+    subject,
+    issuer,
+    permissions: isActive ? permissions : [],
+    displayName: presentationName(value.display_name),
+    isActive,
+  };
+}
+
+function activeFlag(value: unknown): boolean | null {
+  if (value === undefined) {
+    return true;
+  }
+  return typeof value === "boolean" ? value : null;
 }
 
 export function parseLogout(value: unknown): string {

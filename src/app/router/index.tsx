@@ -12,6 +12,10 @@ import { RequireAuth } from "../../features/auth/RequireAuth.tsx";
 import { RequirePermission } from "../../features/auth/RequirePermission.tsx";
 import { loginRoute } from "../../features/auth/paths.ts";
 import { PublicHomePage } from "../../features/portal/PublicHomePage.tsx";
+import { ProfileDetailPage } from "../../features/access/ProfileDetailPage.tsx";
+import { ProfilesPage } from "../../features/access/ProfilesPage.tsx";
+import { UserDetailPage } from "../../features/access/UserDetailPage.tsx";
+import { UsersPage } from "../../features/access/UsersPage.tsx";
 import { DatasetCreatePage } from "../../features/datasets/DatasetCreatePage.tsx";
 import { DatasetDetailPage } from "../../features/datasets/DatasetDetailPage.tsx";
 import { DatasetsPage } from "../../features/datasets/DatasetsPage.tsx";
@@ -82,6 +86,46 @@ export const appRoutes: RouteObject[] = [
         element: (
           <RequirePermission anyOf={[PERMISSIONS.dataResourcesDiscover]}>
             <RecordsPage />
+          </RequirePermission>
+        ),
+      },
+      {
+        path: "usuarios",
+        element: (
+          <RequirePermission anyOf={[PERMISSIONS.usersManage]}>
+            <UsersPage />
+          </RequirePermission>
+        ),
+      },
+      {
+        path: "usuarios/:userId",
+        element: (
+          <RequirePermission anyOf={[PERMISSIONS.usersManage]}>
+            <UserDetailPage />
+          </RequirePermission>
+        ),
+      },
+      {
+        path: "perfiles",
+        element: (
+          <RequirePermission anyOf={[PERMISSIONS.profilesManage]}>
+            <ProfilesPage />
+          </RequirePermission>
+        ),
+      },
+      {
+        path: "perfiles/nuevo",
+        element: (
+          <RequirePermission anyOf={[PERMISSIONS.profilesManage]}>
+            <ProfileDetailPage />
+          </RequirePermission>
+        ),
+      },
+      {
+        path: "perfiles/:profileId",
+        element: (
+          <RequirePermission anyOf={[PERMISSIONS.profilesManage]}>
+            <ProfileDetailPage />
           </RequirePermission>
         ),
       },
