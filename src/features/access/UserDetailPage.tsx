@@ -146,31 +146,49 @@ export function UserDetailPage() {
           </div>
           <h2>{text("userProfiles")}</h2>
           {profiles.length === 0 ? <p>{text("userNoProfiles")}</p> : null}
-          <ul>
-            {profiles.map((profile) => (
-              <li key={profile.id} className="row-actions">
-                <span>{profile.name}</span>
-                {assigned.has(profile.id) ? (
-                  <button
-                    type="button"
-                    className="button secondary"
-                    onClick={() => setConfirm(profile.id)}
-                  >
-                    {text("removeProfile")}
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    className="button secondary"
-                    disabled={pending}
-                    onClick={() => void changeProfile(profile.id, true)}
-                  >
-                    {text("assignProfile")}
-                  </button>
-                )}
-              </li>
-            ))}
-          </ul>
+          {profiles.length > 0 ? (
+            <div className="table-wrap">
+              <table className="assign-table">
+                <thead>
+                  <tr>
+                    <th scope="col">{text("profileColumn")}</th>
+                    <th scope="col" className="assign-col">
+                      {text("assignedColumn")}
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {profiles.map((profile) => {
+                    const checked = assigned.has(profile.id);
+                    const inputId = `user-profile-${profile.id}`;
+                    return (
+                      <tr key={profile.id}>
+                        <td>
+                          <label htmlFor={inputId}>{profile.name}</label>
+                        </td>
+                        <td className="assign-col">
+                          <input
+                            id={inputId}
+                            type="checkbox"
+                            checked={checked}
+                            aria-label={profile.name}
+                            disabled={pending}
+                            onChange={(event) => {
+                              if (event.target.checked) {
+                                void changeProfile(profile.id, true);
+                                return;
+                              }
+                              setConfirm(profile.id);
+                            }}
+                          />
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          ) : null}
         </>
       ) : null}
       {confirm === "status" && user ? (

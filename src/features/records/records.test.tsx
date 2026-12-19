@@ -297,7 +297,10 @@ describe("record query", () => {
     });
     const user = userEvent.setup();
     const view = renderAt("/admin/recursos?section=registered&resource=15");
-    await user.click(await screen.findByRole("link", { name: messages.queryRecords }));
+    const queryLink = await screen.findByRole("link", { name: messages.queryRecords });
+    expect(queryLink).toHaveAttribute("aria-label", messages.queryRecords);
+    expect(queryLink).toHaveClass("icon-button");
+    await user.click(queryLink);
     expect(view.router.state.location.pathname).toBe("/admin/registros");
     expect(view.router.state.location.search).toContain("resource=15");
     expect(await screen.findByRole("columnheader", { name: "codigo" })).toBeInTheDocument();

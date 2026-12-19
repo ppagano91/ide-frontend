@@ -1,6 +1,6 @@
-import { Eye, Plug, Power, PowerOff, RefreshCw, Rows3 } from "lucide-react";
+import { Eye, Plug, Power, PowerOff, RefreshCw, TableProperties } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
-import { Link, useLocation, useSearchParams } from "react-router";
+import { useLocation, useSearchParams } from "react-router";
 import { ConfirmDialog } from "../../components/ConfirmDialog.tsx";
 import { IconButton, IconLink } from "../../components/IconButton.tsx";
 import { StatusBadge } from "../../components/StatusBadge.tsx";
@@ -109,7 +109,7 @@ function QueryableList() {
                 <th>{text("name")}</th>
                 <th>{text("connectionLabel")}</th>
                 <th>{text("datasetStatus")}</th>
-                <th>{text("actionsColumn")}</th>
+                <th className="actions-col">{text("actionsColumn")}</th>
               </tr>
             </thead>
             <tbody>
@@ -123,9 +123,11 @@ function QueryableList() {
                       {resource.available ? text("resourceActive") : text("resourceInactiveState")}
                     </StatusBadge>
                   </td>
-                  <td>
+                  <td className="actions-col">
                     {resource.available ? (
-                      <Link to={`/admin/registros?resource=${resource.id}`}>{text("queryRecords")}</Link>
+                      <IconLink label={text("queryRecords")} to={`/admin/registros?resource=${resource.id}`}>
+                        <TableProperties aria-hidden="true" size={18} />
+                      </IconLink>
                     ) : null}
                   </td>
                 </tr>
@@ -618,7 +620,7 @@ function ResourceDetail({ resourceId }: { resourceId: number }) {
             )}
             {canDiscover && resource.isActive ? (
               <IconLink label={text("queryRecords")} to={`/admin/registros?resource=${resource.id}`}>
-                <Rows3 aria-hidden="true" size={18} />
+                <TableProperties aria-hidden="true" size={18} />
               </IconLink>
             ) : null}
             <IconButton

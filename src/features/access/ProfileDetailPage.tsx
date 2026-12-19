@@ -4,7 +4,6 @@ import { BackLink } from "../../components/BackLink.tsx";
 import { ConfirmDialog } from "../../components/ConfirmDialog.tsx";
 import { StatusBadge } from "../../components/StatusBadge.tsx";
 import { useToasts } from "../../components/toast-context.ts";
-import { assignedPermissionCount } from "../../i18n/format.ts";
 import { text } from "../../i18n/messages.ts";
 import { ApiError, asApiError, isAbortError } from "../../services/api/errors.ts";
 import { describeProfileError } from "../auth/error-text.ts";
@@ -161,7 +160,6 @@ export function ProfileDetailPage() {
 
   const assigned = new Set(profile?.permissions ?? []);
   const orderedPermissions = [...permissions].sort((left, right) => left.code.localeCompare(right.code));
-  const assignedCount = orderedPermissions.filter((permission) => assigned.has(permission.code)).length;
 
   return (
     <section className="panel">
@@ -214,34 +212,48 @@ export function ProfileDetailPage() {
               {profile.isActive ? text("deactivateProfile") : text("activateProfile")}
             </button>
           </div>
-          <div className="permission-assign-head">
-            <h2>{text("profilePermissions")}</h2>
-            <p className="permission-assign-count">
-              {assignedPermissionCount(assignedCount, orderedPermissions.length)}
-            </p>
+          <h2>{text("profilePermissions")}</h2>
+          <div className="table-wrap">
+            <table className="assign-table">
+              <thead>
+                <tr>
+                  <th scope="col" className="assign-col">
+                    {text("assignedColumn")}
+                  </th>
+                  <th scope="col">{text("permissionColumn")}</th>
+                  <th scope="col">{text("profileCode")}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {orderedPermissions.map((permission) => {
+                  const checked = assigned.has(permission.code);
+                  const canAssign = callerPermissions.includes(permission.code);
+                  const inputId = `profile-permission-${permission.code}`;
+                  const label = permissionLabel(permission.code);
+                  return (
+                    <tr key={permission.code}>
+                      <td className="assign-col">
+                        <input
+                          id={inputId}
+                          type="checkbox"
+                          checked={checked}
+                          aria-label={label}
+                          disabled={busyPermission !== null || (!checked && !canAssign)}
+                          onChange={(event) => void changePermission(permission.code, event.target.checked)}
+                        />
+                      </td>
+                      <td>
+                        <label htmlFor={inputId}>{label}</label>
+                      </td>
+                      <td>
+                        <code>{permission.code}</code>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
           </div>
-          <ul className="permission-assign">
-            {orderedPermissions.map((permission) => {
-              const checked = assigned.has(permission.code);
-              const canAssign = callerPermissions.includes(permission.code);
-              const inputId = `profile-permission-${permission.code}`;
-              return (
-                <li key={permission.code} className="permission-row">
-                  <input
-                    id={inputId}
-                    type="checkbox"
-                    checked={checked}
-                    disabled={busyPermission !== null || (!checked && !canAssign)}
-                    onChange={(event) => void changePermission(permission.code, event.target.checked)}
-                  />
-                  <label htmlFor={inputId}>
-                    <span>{permissionLabel(permission.code)}</span>
-                    <code>{permission.code}</code>
-                  </label>
-                </li>
-              );
-            })}
-          </ul>
         </>
       ) : null}
       {statusConfirm && profile ? (

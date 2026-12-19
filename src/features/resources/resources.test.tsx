@@ -161,7 +161,10 @@ describe("resource discovery", () => {
       },
     });
     renderAt("/admin/recursos");
-    expect(await screen.findByRole("link", { name: messages.queryRecords })).toBeInTheDocument();
+    const queryLink = await screen.findByRole("link", { name: messages.queryRecords });
+    expect(queryLink).toHaveAttribute("aria-label", messages.queryRecords);
+    expect(queryLink).toHaveClass("icon-button");
+    expect(queryLink.querySelector("svg")).not.toBeNull();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     expect(screen.queryByRole("link", { name: messages.discoverSection })).not.toBeInTheDocument();
     expect(screen.queryByLabelText(messages.connectionLabel)).not.toBeInTheDocument();

@@ -613,56 +613,26 @@ thead th {
   accent-color: var(--accent);
 }
 
-.permission-assign-head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 12px;
+.assign-table th,
+.assign-table td {
+  padding: 8px 12px;
+  vertical-align: middle;
 }
 
-.permission-assign-head h2 {
-  margin-bottom: 0;
+.assign-col {
+  width: 1%;
+  white-space: nowrap;
+  text-align: center;
 }
 
-.permission-assign-count {
-  margin: 0;
-  color: var(--muted);
-  font-size: 0.9rem;
-}
-
-.permission-assign {
-  display: grid;
-  gap: 8px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.permission-row {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  align-items: start;
-  gap: 10px;
-  padding: 10px 12px;
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  background: var(--surface);
-}
-
-.permission-row input {
+.assign-table input[type="checkbox"] {
   width: 1rem;
   height: 1rem;
-  margin: 3px 0 0;
+  margin: 0;
   accent-color: var(--accent);
 }
 
-.permission-row label {
-  display: grid;
-  gap: 2px;
-  min-width: 0;
-}
-
-.permission-row code {
+.assign-table code {
   color: var(--muted);
   font-size: 0.85rem;
   overflow-wrap: anywhere;

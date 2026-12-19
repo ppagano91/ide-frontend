@@ -182,8 +182,108 @@ describe("access administration", () => {
     await userEventApi.click(within(dialog).getByRole("button", { name: messages.disableUser }));
     expect(await screen.findByText(messages.userSaved)).toBeInTheDocument();
     expect(screen.getByText(messages.userInactive)).toBeInTheDocument();
-    await userEventApi.click(screen.getByRole("button", { name: messages.assignProfile }));
-    expect(await screen.findByRole("button", { name: messages.removeProfile })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: messages.assignProfile })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: messages.removeProfile })).not.toBeInTheDocument();
+    const profileBox = screen.getByRole("checkbox", { name: "Lectores" });
+    expect(profileBox).not.toBeChecked();
+    await userEventApi.click(profileBox);
+    expect(await screen.findByRole("checkbox", { name: "Lectores" })).toBeChecked();
+    expect(screen.getByRole("columnheader", { name: messages.profileColumn })).toBeInTheDocument();
+    expect(screen.getByRole("columnheader", { name: messages.assignedColumn })).toBeInTheDocument();
+  });
+
+  it("removes a profile after confirmation and restores the checkbox on cancel", async () => {
+    let assigned = true;
+    const fetchMock = installFetch({
+      permissions: ["users:manage"],
+      handler: (url, init) => {
+        if (url.endsWith("/api/v1/users/3") && (init?.method ?? "GET") === "GET") {
+          return jsonResponse(
+            user({
+              profiles: assigned ? [{ id: 8, code: "lectores", name: "Lectores", is_active: true }] : [],
+            }),
+          );
+        }
+        if (url.endsWith("/api/v1/profiles")) {
+          return jsonResponse([profile()]);
+        }
+        if (url.endsWith("/api/v1/users/3/profiles/8") && init?.method === "DELETE") {
+          assigned = false;
+          return jsonResponse(user({ profiles: [] }));
+        }
+        throw new Error(`${init?.method ?? "GET"} ${url}`);
+      },
+    });
+    const userEventApi = userEvent.setup();
+    renderAt("/admin/usuarios/3");
+    const box = await screen.findByRole("checkbox", { name: "Lectores" });
+    expect(box).toBeChecked();
+    await userEventApi.click(box);
+    const dialog = await screen.findByRole("alertdialog");
+    await userEventApi.click(within(dialog).getByRole("button", { name: messages.cancel }));
+    expect(screen.getByRole("checkbox", { name: "Lectores" })).toBeChecked();
+    expect(fetchMock.mock.calls.some((call) => (call[1] as RequestInit | undefined)?.method === "DELETE")).toBe(
+      false,
+    );
+    await userEventApi.click(screen.getByRole("checkbox", { name: "Lectores" }));
+    await userEventApi.click(
+      within(await screen.findByRole("alertdialog")).getByRole("button", { name: messages.removeProfile }),
+    );
+    expect(await screen.findByRole("checkbox", { name: "Lectores" })).not.toBeChecked();
+  });
+
+  it("keeps a profile assigned when removal hits the last administrator", async () => {
+    installFetch({
+      permissions: ["users:manage"],
+      handler: (url, init) => {
+        if (url.endsWith("/api/v1/users/3") && (init?.method ?? "GET") === "GET") {
+          return jsonResponse(
+            user({
+              profiles: [{ id: 1, code: "administrator", name: "Administrador", is_active: true }],
+            }),
+          );
+        }
+        if (url.endsWith("/api/v1/profiles")) {
+          return jsonResponse([profile({ id: 1, code: "administrator", name: "Administrador" })]);
+        }
+        if (url.endsWith("/api/v1/users/3/profiles/1") && init?.method === "DELETE") {
+          return errorBody("last_admin", 409);
+        }
+        throw new Error(`${init?.method ?? "GET"} ${url}`);
+      },
+    });
+    const userEventApi = userEvent.setup();
+    renderAt("/admin/usuarios/3");
+    await userEventApi.click(await screen.findByRole("checkbox", { name: "Administrador" }));
+    await userEventApi.click(
+      within(await screen.findByRole("alertdialog")).getByRole("button", { name: messages.removeProfile }),
+    );
+    expect(await screen.findByText(/Debe quedar al menos un administrador activo/)).toBeInTheDocument();
+    expect(screen.getByRole("checkbox", { name: "Administrador" })).toBeChecked();
+  });
+
+  it("restores a profile checkbox when the assignment fails", async () => {
+    installFetch({
+      permissions: ["users:manage"],
+      handler: (url, init) => {
+        if (url.endsWith("/api/v1/users/3") && (init?.method ?? "GET") === "GET") {
+          return jsonResponse(user());
+        }
+        if (url.endsWith("/api/v1/profiles")) {
+          return jsonResponse([profile()]);
+        }
+        if (url.endsWith("/api/v1/users/3/profiles/8") && init?.method === "PUT") {
+          return errorBody("permission_escalation", 403);
+        }
+        throw new Error(`${init?.method ?? "GET"} ${url}`);
+      },
+    });
+    const userEventApi = userEvent.setup();
+    renderAt("/admin/usuarios/3");
+    const box = await screen.findByRole("checkbox", { name: "Lectores" });
+    await userEventApi.click(box);
+    expect(await screen.findByText(/No podés otorgar un permiso que no tenés/)).toBeInTheDocument();
+    expect(screen.getByRole("checkbox", { name: "Lectores" })).not.toBeChecked();
   });
 
   it("creates a profile and assigns a permission", async () => {
@@ -223,17 +323,19 @@ describe("access administration", () => {
     await userEventApi.click(screen.getByRole("button", { name: messages.createProfile }));
     expect(await screen.findByText(messages.profileCreated)).toBeInTheDocument();
     expect(await screen.findByRole("heading", { name: "Editores" })).toBeInTheDocument();
-    expect(screen.getByText("0 de 2")).toBeInTheDocument();
+    expect(screen.queryByText("0 de 2")).not.toBeInTheDocument();
+    expect(screen.getByRole("columnheader", { name: messages.assignedColumn })).toBeInTheDocument();
+    expect(screen.getByRole("columnheader", { name: messages.permissionColumn })).toBeInTheDocument();
+    expect(screen.getByRole("columnheader", { name: messages.profileCode })).toBeInTheDocument();
     const boxes = screen.getAllByRole("checkbox");
     expect(boxes.map((box) => box.id)).toEqual([
       "profile-permission-datasets:manage",
       "profile-permission-users:manage",
     ]);
     expect(screen.queryByRole("button", { name: messages.assignPermission })).not.toBeInTheDocument();
-    expect(screen.getByRole("checkbox", { name: /Administrar usuarios/ })).toBeDisabled();
-    await userEventApi.click(screen.getByRole("checkbox", { name: /Administrar datasets/ }));
-    expect(await screen.findByText("1 de 2")).toBeInTheDocument();
-    expect(screen.getByRole("checkbox", { name: /Administrar datasets/ })).toBeChecked();
+    expect(screen.getByRole("checkbox", { name: "Administrar usuarios" })).toBeDisabled();
+    await userEventApi.click(screen.getByRole("checkbox", { name: "Administrar datasets" }));
+    expect(await screen.findByRole("checkbox", { name: "Administrar datasets" })).toBeChecked();
     expect(screen.queryByRole("button", { name: messages.removePermission })).not.toBeInTheDocument();
   });
 
@@ -255,12 +357,11 @@ describe("access administration", () => {
     });
     const userEventApi = userEvent.setup();
     renderAt("/admin/perfiles/8");
-    const box = await screen.findByRole("checkbox", { name: /Administrar datasets/ });
+    const box = await screen.findByRole("checkbox", { name: "Administrar datasets" });
     expect(box).not.toBeChecked();
     await userEventApi.click(box);
     expect(await screen.findByText(/No podés otorgar un permiso que no tenés/)).toBeInTheDocument();
-    expect(screen.getByRole("checkbox", { name: /Administrar datasets/ })).not.toBeChecked();
-    expect(screen.getByText("0 de 1")).toBeInTheDocument();
+    expect(screen.getByRole("checkbox", { name: "Administrar datasets" })).not.toBeChecked();
   });
 
   it("disables a permission checkbox while its request is pending", async () => {
@@ -302,13 +403,12 @@ describe("access administration", () => {
     vi.stubGlobal("fetch", fetchMock);
     const userEventApi = userEvent.setup();
     renderAt("/admin/perfiles/8");
-    const box = await screen.findByRole("checkbox", { name: /Administrar datasets/ });
+    const box = await screen.findByRole("checkbox", { name: "Administrar datasets" });
     expect(box).toBeChecked();
     await userEventApi.click(box);
-    expect(screen.getByRole("checkbox", { name: /Administrar datasets/ })).toBeDisabled();
+    expect(screen.getByRole("checkbox", { name: "Administrar datasets" })).toBeDisabled();
     release(jsonResponse(profile({ permissions: [] })));
-    expect(await screen.findByText("0 de 1")).toBeInTheDocument();
-    expect(screen.getByRole("checkbox", { name: /Administrar datasets/ })).not.toBeChecked();
+    expect(await screen.findByRole("checkbox", { name: "Administrar datasets" })).not.toBeChecked();
   });
 
   it("shows the last administrator error", async () => {
