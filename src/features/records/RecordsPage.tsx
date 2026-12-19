@@ -15,12 +15,12 @@ import { dataSourcesPath, parseDataSourcePage, type DataSource } from "../connec
 import { objectTypeLabel } from "../resources/api.ts";
 import {
   parseColumnPage,
-  parseRegisteredPage,
-  parseRegisteredResource,
-  registeredResourcePath,
-  registeredResourcesPath,
+  parseQueryablePage,
+  parseQueryableResource,
+  queryableResourcePath,
+  queryableResourcesPath,
   resourceColumnsPath,
-  type RegisteredResource,
+  type QueryableResource,
   type ResourceColumn,
 } from "../resources/catalog-api.ts";
 import {
@@ -50,7 +50,6 @@ import {
 
 export function RecordsPage() {
   const { permissions } = useAuth();
-  const canManage = hasAnyPermission(permissions, [PERMISSIONS.dataResourcesManage]);
   const canListSources = hasAnyPermission(permissions, [PERMISSIONS.dataSourcesManage]);
   const [params, setParams] = useSearchParams();
   const sourceId = positiveId(params.get("source"));
@@ -74,7 +73,6 @@ export function RecordsPage() {
     <section className="panel">
       <h1>{text("recordsTitle")}</h1>
       <ResourcePicker
-        canManage={canManage}
         canListSources={canListSources}
         sourceId={sourceId}
         resourceId={resourceId}
@@ -104,7 +102,6 @@ export function RecordsPage() {
       {resourceId !== null ? (
         <RecordBrowser
           key={resourceId}
-          canManage={canManage}
           resourceId={resourceId}
           limit={limit}
           offset={offset}
@@ -119,14 +116,12 @@ export function RecordsPage() {
 }
 
 function ResourcePicker({
-  canManage,
   canListSources,
   sourceId,
   resourceId,
   onSource,
   onResource,
 }: {
-  canManage: boolean;
   canListSources: boolean;
   sourceId: number | null;
   resourceId: number | null;
@@ -135,17 +130,15 @@ function ResourcePicker({
 }) {
   const { callApi } = useAuth();
   const [sources, setSources] = useState<DataSource[] | null>(null);
-  const [resources, setResources] = useState<RegisteredResource[] | null>(null);
+  const [resources, setResources] = useState<QueryableResource[] | null>(null);
+  const [chosen, setChosen] = useState<QueryableResource | null>(null);
   const [error, setError] = useState<ApiError | null>(null);
 
   const load = useCallback(
     async (signal: AbortSignal) => {
-      if (!canManage) {
-        return;
-      }
       try {
-        const listed = parseRegisteredPage(
-          await callApi({ path: registeredResourcesPath(0, sourceId, 100), signal }),
+        const listed = parseQueryablePage(
+          await callApi({ path: queryableResourcesPath(0, sourceId, 100), signal }),
         );
         if (signal.aborted) {
           return;
@@ -163,7 +156,7 @@ function ResourcePicker({
         setError(apiError);
       }
     },
-    [callApi, canManage, sourceId],
+    [callApi, sourceId],
   );
 
   useEffect(() => {
@@ -172,6 +165,31 @@ function ResourcePicker({
     void load(controller.signal);
     return () => controller.abort();
   }, [load]);
+
+  useEffect(() => {
+    if (resourceId === null) {
+      // oxlint-disable-next-line react/set-state-in-effect
+      setChosen(null);
+      return;
+    }
+    const controller = new AbortController();
+    // oxlint-disable-next-line react/set-state-in-effect
+    void (async () => {
+      try {
+        const next = parseQueryableResource(
+          await callApi({ path: queryableResourcePath(resourceId), signal: controller.signal }),
+        );
+        if (!controller.signal.aborted) {
+          setChosen(next);
+        }
+      } catch (caught) {
+        if (!controller.signal.aborted && !isAbortError(caught) && asApiError(caught).kind !== "unauthorized") {
+          setChosen(null);
+        }
+      }
+    })();
+    return () => controller.abort();
+  }, [callApi, resourceId]);
 
   useEffect(() => {
     if (!canListSources) {
@@ -215,24 +233,22 @@ function ResourcePicker({
           </select>
         </label>
       ) : null}
-      {canManage ? (
-        <label className="field" htmlFor="record-resource">
-          {text("chooseResource")}
-          <select
-            id="record-resource"
-            value={resourceId ?? ""}
-            onChange={(event) => onResource(positiveId(event.target.value))}
-          >
-            <option value="">{text("chooseResource")}</option>
-            {(resources ?? []).map((resource) => (
-              <option key={resource.id} value={resource.id} disabled={!resource.isActive}>
-                {resource.schemaName}.{resource.objectName}
-                {resource.isActive ? "" : ` (${text("inactiveSuffix")})`}
-              </option>
-            ))}
-          </select>
-        </label>
-      ) : null}
+      <label className="field" htmlFor="record-resource">
+        {text("chooseResource")}
+        <select
+          id="record-resource"
+          value={resourceId ?? ""}
+          onChange={(event) => onResource(positiveId(event.target.value))}
+        >
+          <option value="">{text("chooseResource")}</option>
+          {pickerOptions(resources, chosen).map((resource) => (
+            <option key={resource.id} value={resource.id} disabled={!resource.available}>
+              {resourceLabel(resource)}
+              {resource.available ? "" : ` (${text("inactiveSuffix")})`}
+            </option>
+          ))}
+        </select>
+      </label>
       {error ? (
         <p className="alert" role="alert">
           {describeResourceError(error)}
@@ -243,7 +259,6 @@ function ResourcePicker({
 }
 
 function RecordBrowser({
-  canManage,
   resourceId,
   limit,
   offset,
@@ -252,7 +267,6 @@ function RecordBrowser({
   filters,
   onQuery,
 }: {
-  canManage: boolean;
   resourceId: number;
   limit: number;
   offset: number;
@@ -262,27 +276,24 @@ function RecordBrowser({
   onQuery: (change: (next: URLSearchParams) => void) => void;
 }) {
   const { callApi } = useAuth();
-  const [resource, setResource] = useState<RegisteredResource | null>(null);
+  const [resource, setResource] = useState<QueryableResource | null>(null);
   const [resourceError, setResourceError] = useState<ApiError | null>(null);
-  const [resourceReady, setResourceReady] = useState(!canManage);
+  const [resourceReady, setResourceReady] = useState(false);
   const [columns, setColumns] = useState<ResourceColumn[] | null>(null);
   const [page, setPage] = useState<RecordPage | null>(null);
   const [error, setError] = useState<ApiError | null>(null);
   const [loading, setLoading] = useState(true);
   const [inspection, setInspection] = useState<Inspection | null>(null);
-  const inactive = resource !== null && !resource.isActive;
+  const inactive = resource !== null && !resource.available;
   const queryKey = JSON.stringify({ limit, offset, sortBy, sortOrder, filters });
 
   useEffect(() => {
-    if (!canManage) {
-      return;
-    }
     const controller = new AbortController();
     // oxlint-disable-next-line react/set-state-in-effect
     void (async () => {
       try {
-        const next = parseRegisteredResource(
-          await callApi({ path: registeredResourcePath(resourceId), signal: controller.signal }),
+        const next = parseQueryableResource(
+          await callApi({ path: queryableResourcePath(resourceId), signal: controller.signal }),
         );
         if (controller.signal.aborted) {
           return;
@@ -304,7 +315,7 @@ function RecordBrowser({
       }
     })();
     return () => controller.abort();
-  }, [callApi, canManage, resourceId]);
+  }, [callApi, resourceId]);
 
   const load = useCallback(
     async (signal: AbortSignal) => {
@@ -437,9 +448,15 @@ function RecordBrowser({
             }
           />
           {error ? (
-            <p className="alert" role="alert">
-              {describeResourceError(error)}
-            </p>
+            error.code === "unstable_order" ? (
+              <p className="hint" data-request-id={error.requestId ?? undefined}>
+                {describeResourceError(error)}
+              </p>
+            ) : (
+              <p className="alert" role="alert">
+                {describeResourceError(error)}
+              </p>
+            )
           ) : null}
           {loading ? <p role="status">{text("recordsLoading")}</p> : null}
           {page && !page.paginationStable ? <p className="hint">{text("paginationUnstable")}</p> : null}
@@ -515,7 +532,23 @@ function RecordBrowser({
   );
 }
 
-function ResourceSummary({ resource }: { resource: RegisteredResource }) {
+function resourceLabel(resource: QueryableResource): string {
+  const identity = `${resource.schemaName}.${resource.objectName}`;
+  return resource.sourceName === "" ? identity : `${identity} · ${resource.sourceName}`;
+}
+
+function pickerOptions(
+  resources: QueryableResource[] | null,
+  chosen: QueryableResource | null,
+): QueryableResource[] {
+  const items = resources ?? [];
+  if (chosen === null || items.some((item) => item.id === chosen.id)) {
+    return items;
+  }
+  return [chosen, ...items];
+}
+
+function ResourceSummary({ resource }: { resource: QueryableResource }) {
   const typeKey = objectTypeLabel(resource.objectType);
   return (
     <article className="detail-card">
@@ -524,8 +557,8 @@ function ResourceSummary({ resource }: { resource: RegisteredResource }) {
         <h2>
           {resource.schemaName}.{resource.objectName}
         </h2>
-        <StatusBadge tone={resource.isActive ? "ok" : "muted"}>
-          {resource.isActive ? text("resourceActive") : text("resourceInactiveState")}
+        <StatusBadge tone={resource.available ? "ok" : "muted"}>
+          {resource.available ? text("resourceActive") : text("resourceInactiveState")}
         </StatusBadge>
       </div>
       <dl className="detail-facts">
@@ -540,6 +573,10 @@ function ResourceSummary({ resource }: { resource: RegisteredResource }) {
         <div>
           <dt>{text("objectType")}</dt>
           <dd>{typeKey ? text(typeKey) : resource.objectType}</dd>
+        </div>
+        <div>
+          <dt>{text("connectionLabel")}</dt>
+          <dd>{resource.sourceName === "" ? text("unspecified") : resource.sourceName}</dd>
         </div>
       </dl>
     </article>

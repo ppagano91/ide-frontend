@@ -1,6 +1,6 @@
 import { Eye, Plug, Power, PowerOff, RefreshCw, Rows3 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
-import { useLocation, useSearchParams } from "react-router";
+import { Link, useLocation, useSearchParams } from "react-router";
 import { ConfirmDialog } from "../../components/ConfirmDialog.tsx";
 import { IconButton, IconLink } from "../../components/IconButton.tsx";
 import { StatusBadge } from "../../components/StatusBadge.tsx";
@@ -19,9 +19,11 @@ import { ColumnBoard } from "./ColumnBoard.tsx";
 import {
   outcomeLabel,
   parseColumnPage,
+  parseQueryablePage,
   parseRegisteredPage,
   parseRegisteredResource,
   parseVerification,
+  queryableResourcesPath,
   REGISTERED_PAGE_SIZE,
   registeredResourcePath,
   registeredResourcesPath,
@@ -29,6 +31,7 @@ import {
   resourceStatusPath,
   resourceVerifyPath,
   validationLabel,
+  type QueryablePage,
   type RegisteredPage,
   type RegisteredResource,
   type ResourceColumn,
@@ -37,6 +40,10 @@ import {
 export function RegisteredResources() {
   const { permissions } = useAuth();
   const canManage = hasAnyPermission(permissions, [PERMISSIONS.dataResourcesManage]);
+  const canDiscover = hasAnyPermission(permissions, [PERMISSIONS.dataResourcesDiscover]);
+  if (!canManage && canDiscover) {
+    return <QueryableList />;
+  }
   if (!canManage) {
     return (
       <p className="alert" role="alert">
@@ -45,6 +52,90 @@ export function RegisteredResources() {
     );
   }
   return <Catalog />;
+}
+
+function QueryableList() {
+  const { callApi } = useAuth();
+  const [page, setPage] = useState<QueryablePage | null>(null);
+  const [error, setError] = useState<ApiError | null>(null);
+
+  const load = useCallback(
+    async (signal: AbortSignal) => {
+      try {
+        const next = parseQueryablePage(
+          await callApi({ path: queryableResourcesPath(0, null), signal }),
+        );
+        if (signal.aborted) {
+          return;
+        }
+        setPage(next);
+        setError(null);
+      } catch (caught) {
+        if (signal.aborted || isAbortError(caught)) {
+          return;
+        }
+        const apiError = asApiError(caught);
+        if (apiError.kind === "unauthorized") {
+          return;
+        }
+        setError(apiError);
+      }
+    },
+    [callApi],
+  );
+
+  useEffect(() => {
+    const controller = new AbortController();
+    // oxlint-disable-next-line react/set-state-in-effect
+    void load(controller.signal);
+    return () => controller.abort();
+  }, [load]);
+
+  return (
+    <>
+      <h2>{text("registeredSection")}</h2>
+      {error ? (
+        <p className="alert" role="alert">
+          {describeResourceError(error)}
+        </p>
+      ) : null}
+      {page && page.items.length === 0 ? <p>{text("noRegistered")}</p> : null}
+      {page && page.items.length > 0 ? (
+        <div className="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>{text("schemaName")}</th>
+                <th>{text("name")}</th>
+                <th>{text("connectionLabel")}</th>
+                <th>{text("datasetStatus")}</th>
+                <th>{text("actionsColumn")}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {page.items.map((resource) => (
+                <tr key={resource.id}>
+                  <th scope="row">{resource.schemaName}</th>
+                  <td>{resource.objectName}</td>
+                  <td>{resource.sourceName}</td>
+                  <td>
+                    <StatusBadge tone={resource.available ? "ok" : "muted"}>
+                      {resource.available ? text("resourceActive") : text("resourceInactiveState")}
+                    </StatusBadge>
+                  </td>
+                  <td>
+                    {resource.available ? (
+                      <Link to={`/admin/registros?resource=${resource.id}`}>{text("queryRecords")}</Link>
+                    ) : null}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : null}
+    </>
+  );
 }
 
 function Catalog() {

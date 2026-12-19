@@ -82,6 +82,9 @@ export function describeResourceError(error: ApiError): string {
   if (error.code === "not_found") {
     return text("resourceMissing");
   }
+  if (error.code === "unstable_order") {
+    return text("unstableOrder");
+  }
   return describeError(error);
 }
 

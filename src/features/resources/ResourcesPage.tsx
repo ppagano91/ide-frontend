@@ -362,7 +362,7 @@ export function ResourcesPage() {
   if (section === "registered") {
     return (
       <section className="panel">
-        <ResourceNav params={params} section={section} />
+        <ResourceNav params={params} section={section} showDiscover={canList} />
         <RegisteredResources />
       </section>
     );
@@ -370,7 +370,7 @@ export function ResourcesPage() {
   if (!canDiscover) {
     return (
       <section className="panel">
-        <ResourceNav params={params} section={section} />
+        <ResourceNav params={params} section={section} showDiscover={canList} />
         <p className="alert" role="alert">
           {text("discoverPermission")}
         </p>
@@ -380,10 +380,8 @@ export function ResourcesPage() {
   if (!canList) {
     return (
       <section className="panel">
-        <ResourceNav params={params} section={section} />
-        <p className="alert" role="alert">
-          {text("sourcesPermission")}
-        </p>
+        <ResourceNav params={params} section="registered" showDiscover={false} />
+        <RegisteredResources />
       </section>
     );
   }
@@ -393,7 +391,7 @@ export function ResourcesPage() {
 
   return (
     <section className="panel">
-      <ResourceNav params={params} section={section} />
+      <ResourceNav params={params} section={section} showDiscover={canList} />
       <div className="filter-bar">
         <label className="field" htmlFor="resource-source">
           {text("connectionLabel")}
@@ -785,21 +783,25 @@ function Pager({
 function ResourceNav({
   params,
   section,
+  showDiscover,
 }: {
   params: URLSearchParams;
   section: "discover" | "registered";
+  showDiscover: boolean;
 }) {
   return (
     <>
       <h1>{text("resourcesTitle")}</h1>
       <nav className="section-nav" aria-label={text("resourceSections")}>
-        <Link
-          className={section === "discover" ? "nav-link active" : "nav-link"}
-          to={sectionHref(params, "discover")}
-          aria-current={section === "discover" ? "page" : undefined}
-        >
-          {text("discoverSection")}
-        </Link>
+        {showDiscover ? (
+          <Link
+            className={section === "discover" ? "nav-link active" : "nav-link"}
+            to={sectionHref(params, "discover")}
+            aria-current={section === "discover" ? "page" : undefined}
+          >
+            {text("discoverSection")}
+          </Link>
+        ) : null}
         <Link
           className={section === "registered" ? "nav-link active" : "nav-link"}
           to={sectionHref(params, "registered")}

@@ -737,10 +737,19 @@ describe("resource catalog", () => {
   });
 
   it("explains a missing catalog permission and a missing discovery permission", async () => {
-    const discoverOnly = installFetch({ permissions: ["data_resources:discover"] });
+    const discoverOnly = installFetch({
+      permissions: ["data_resources:discover"],
+      handler: (url) => {
+        if (url.includes("/api/v1/data-resources/queryable?")) {
+          return jsonResponse({ items: [], limit: 100, offset: 0, total: 0 });
+        }
+        throw new Error(`unexpected ${url}`);
+      },
+    });
     const discoverView = renderAt("/admin/recursos?section=registered");
-    expect(await screen.findByRole("alert")).toHaveTextContent(messages.managePermission);
-    expect(calls(discoverOnly).some((call) => call.url.includes("/data-resources"))).toBe(false);
+    expect(await screen.findByText(messages.noRegistered)).toBeInTheDocument();
+    expect(screen.queryByText(messages.managePermission)).not.toBeInTheDocument();
+    expect(calls(discoverOnly).some((call) => call.url.includes("/api/v1/data-resources?"))).toBe(false);
     discoverView.unmount();
 
     installFetch({

@@ -62,6 +62,19 @@ function resource(active = true, overrides: Record<string, unknown> = {}): Recor
   };
 }
 
+function queryable(active = true, overrides: Record<string, unknown> = {}): Record<string, unknown> {
+  return {
+    id: 15,
+    schema_name: "gis",
+    object_name: "parcelas",
+    object_type: "TABLE",
+    source_name: "catastro",
+    is_active: active,
+    available: active,
+    ...overrides,
+  };
+}
+
 function column(overrides: Record<string, unknown> = {}): Record<string, unknown> {
   return {
     name: "nombre",
@@ -221,11 +234,17 @@ function catalog(url: string, active = true): Response | null {
   if (url.includes("/columns")) {
     return jsonResponse(columns());
   }
+  if (url.endsWith("/api/v1/data-resources/queryable/15")) {
+    return jsonResponse(queryable(active));
+  }
+  if (url.includes("/api/v1/data-resources/queryable?")) {
+    return jsonResponse({ items: [queryable(active)], limit: 100, offset: 0, total: 1 });
+  }
   if (url.endsWith("/api/v1/data-resources/15")) {
     return jsonResponse(resource(active));
   }
   if (url.includes("/api/v1/data-resources?")) {
-    return jsonResponse({ items: [resource(active)], limit: 100, offset: 0, total: 1 });
+    return jsonResponse({ items: [resource(active)], limit: 50, offset: 0, total: 1 });
   }
   throw new Error(`unexpected ${url}`);
 }
@@ -246,10 +265,10 @@ describe("record query", () => {
     });
     const user = userEvent.setup();
     const view = renderAt("/admin/registros");
-    expect(await screen.findByRole("option", { name: "gis.parcelas" })).toBeInTheDocument();
+    expect(await screen.findByRole("option", { name: "gis.parcelas · catastro" })).toBeInTheDocument();
     await user.selectOptions(screen.getByLabelText(messages.connectionLabel), "catastro");
     expect(view.router.state.location.search).toContain("source=7");
-    await user.selectOptions(screen.getByLabelText(messages.chooseResource), "gis.parcelas");
+    await user.selectOptions(screen.getByLabelText(messages.chooseResource), "gis.parcelas · catastro");
     expect(view.router.state.location.search).toContain("resource=15");
     expect(await screen.findByRole("columnheader", { name: "Nombre" })).toBeInTheDocument();
     const headers = screen.getAllByRole("columnheader").map((header) => header.textContent);
@@ -323,11 +342,11 @@ describe("record query", () => {
         if (url.includes("/columns")) {
           return jsonResponse(columns());
         }
-        if (url.endsWith("/api/v1/data-resources/15")) {
-          return jsonResponse(resource());
+        if (url.endsWith("/api/v1/data-resources/queryable/15")) {
+          return jsonResponse(queryable());
         }
-        if (url.includes("/api/v1/data-resources?")) {
-          return jsonResponse({ items: [resource()], limit: 100, offset: 0, total: 1 });
+        if (url.includes("/api/v1/data-resources/queryable?")) {
+          return jsonResponse({ items: [queryable()], limit: 100, offset: 0, total: 1 });
         }
         throw new Error(`unexpected ${url}`);
       },
@@ -353,7 +372,7 @@ describe("record query", () => {
 
   it("asks for a sort column when the relation has no unique key", async () => {
     const fetchMock = installFetch({
-      permissions: ["data_resources:discover", "data_resources:manage"],
+      permissions: ["data_resources:discover"],
       handler: (url) => {
         if (url.includes("/records")) {
           const parsed = new URL(url);
@@ -368,18 +387,20 @@ describe("record query", () => {
             columns: [column({ name: "titulo", data_type: "text", display_names: { es: "Título" }, in_primary_key: false })],
           });
         }
-        if (url.endsWith("/api/v1/data-resources/15")) {
-          return jsonResponse(resource());
+        if (url.endsWith("/api/v1/data-resources/queryable/15")) {
+          return jsonResponse(queryable());
         }
-        if (url.includes("/api/v1/data-resources?")) {
-          return jsonResponse({ items: [resource()], limit: 100, offset: 0, total: 1 });
+        if (url.includes("/api/v1/data-resources/queryable?")) {
+          return jsonResponse({ items: [queryable()], limit: 100, offset: 0, total: 1 });
         }
         throw new Error(`unexpected ${url}`);
       },
     });
     const user = userEvent.setup();
     renderAt("/admin/registros?resource=15");
-    expect(await screen.findByRole("alert")).toHaveTextContent(messages.unstableOrder);
+    expect(await screen.findByText(messages.unstableOrder)).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(screen.getByText(messages.unstableOrder)).not.toHaveTextContent("req-records");
     await user.selectOptions(screen.getByLabelText(messages.sortColumn), "titulo");
     expect(await screen.findByText(messages.paginationUnstable)).toBeInTheDocument();
     expect(calls(fetchMock).some((call) => call.url.includes("sort_by=titulo"))).toBe(true);
@@ -481,6 +502,12 @@ describe("record query", () => {
     installFetch({
       permissions: ["data_resources:discover"],
       handler: (url) => {
+        if (url.endsWith("/api/v1/data-resources/queryable/15")) {
+          return jsonResponse(queryable());
+        }
+        if (url.includes("/api/v1/data-resources/queryable?")) {
+          return jsonResponse({ items: [queryable()], limit: 100, offset: 0, total: 1 });
+        }
         if (url.includes("/records") || url.includes("/columns")) {
           return errorBody("forbidden", 403);
         }
@@ -496,10 +523,10 @@ describe("record query", () => {
     const missing = installFetch({
       permissions: ["data_resources:discover", "data_resources:manage"],
       handler: (url) => {
-        if (url.endsWith("/api/v1/data-resources/15")) {
+        if (url.endsWith("/api/v1/data-resources/queryable/15")) {
           return errorBody("not_found", 404);
         }
-        if (url.includes("/api/v1/data-resources?")) {
+        if (url.includes("/api/v1/data-resources/queryable?")) {
           return jsonResponse({ items: [], limit: 100, offset: 0, total: 0 });
         }
         throw new Error(`unexpected ${url}`);
@@ -531,6 +558,46 @@ describe("record query", () => {
     renderAt("/admin/registros?resource=15");
     expect(await screen.findByRole("heading", { name: messages.loginTitle })).toBeInTheDocument();
     expect(navigateTo).not.toHaveBeenCalled();
+  });
+
+  it("lets a viewer select a resource and change it", async () => {
+    const fetchMock = installFetch({
+      permissions: ["data_resources:discover"],
+      handler: (url) => {
+        if (url.includes("/records")) {
+          return jsonResponse(recordPage({ total: 1 }));
+        }
+        if (url.includes("/columns")) {
+          return jsonResponse(columns());
+        }
+        if (url.endsWith("/api/v1/data-resources/queryable/15")) {
+          return jsonResponse(queryable());
+        }
+        if (url.endsWith("/api/v1/data-resources/queryable/16")) {
+          return jsonResponse(queryable(true, { id: 16, object_name: "manzanas" }));
+        }
+        if (url.includes("/api/v1/data-resources/queryable?")) {
+          return jsonResponse({
+            items: [queryable(), queryable(true, { id: 16, object_name: "manzanas" })],
+            limit: 100,
+            offset: 0,
+            total: 2,
+          });
+        }
+        throw new Error(`unexpected ${url}`);
+      },
+    });
+    const user = userEvent.setup();
+    const view = renderAt("/admin/registros?resource=15");
+    expect(await screen.findByRole("heading", { name: "gis.parcelas" })).toBeInTheDocument();
+    expect(screen.getByLabelText(messages.chooseResource)).toHaveValue("15");
+    expect(screen.getByRole("option", { name: "gis.parcelas · catastro" })).toBeInTheDocument();
+    expect(screen.queryByLabelText(messages.connectionLabel)).not.toBeInTheDocument();
+    expect(calls(fetchMock).some((call) => call.url.includes("/api/v1/data-sources"))).toBe(false);
+    expect(calls(fetchMock).some((call) => call.url.includes("/api/v1/data-resources?"))).toBe(false);
+    await user.selectOptions(screen.getByLabelText(messages.chooseResource), "gis.manzanas · catastro");
+    expect(view.router.state.location.search).toContain("resource=16");
+    expect(await screen.findByRole("heading", { name: "gis.manzanas" })).toBeInTheDocument();
   });
 
   it("keeps record styles on the shared theme tokens", () => {

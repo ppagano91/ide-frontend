@@ -93,6 +93,65 @@ export function registeredResourcePath(resourceId: number): string {
   return `/api/v1/data-resources/${resourceId}`;
 }
 
+export type QueryableResource = {
+  id: number;
+  schemaName: string;
+  objectName: string;
+  objectType: string;
+  sourceName: string;
+  isActive: boolean;
+  available: boolean;
+};
+
+export type QueryablePage = {
+  items: QueryableResource[];
+  limit: number;
+  offset: number;
+  total: number;
+};
+
+export function queryableResourcesPath(offset: number, sourceId: number | null, limit = 100): string {
+  const params = new URLSearchParams({
+    limit: String(limit),
+    offset: String(offset),
+  });
+  if (sourceId !== null) {
+    params.set("source_id", String(sourceId));
+  }
+  return `/api/v1/data-resources/queryable?${params.toString()}`;
+}
+
+export function queryableResourcePath(resourceId: number): string {
+  return `/api/v1/data-resources/queryable/${resourceId}`;
+}
+
+export function parseQueryablePage(value: unknown): QueryablePage {
+  if (!isRecord(value) || !Array.isArray(value.items)) {
+    throw invalidResponse();
+  }
+  return {
+    items: value.items.map(parseQueryableResource),
+    limit: Number(value.limit),
+    offset: Number(value.offset),
+    total: Number(value.total),
+  };
+}
+
+export function parseQueryableResource(value: unknown): QueryableResource {
+  if (!isRecord(value) || typeof value.id !== "number") {
+    throw invalidResponse();
+  }
+  return {
+    id: value.id,
+    schemaName: String(value.schema_name ?? ""),
+    objectName: String(value.object_name ?? ""),
+    objectType: String(value.object_type ?? ""),
+    sourceName: String(value.source_name ?? ""),
+    isActive: value.is_active === true,
+    available: value.available === true,
+  };
+}
+
 export function resourceColumnsPath(resourceId: number): string {
   return `/api/v1/data-resources/${resourceId}/columns`;
 }

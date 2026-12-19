@@ -382,7 +382,7 @@ export const messages = {
   viewGeoJson: "Ver GeoJSON",
   viewJson: "Ver JSON",
   jsonValue: "JSON",
-  unstableOrder: "Elegí una columna de ordenamiento. La relación no tiene una clave única que distinga cada fila.",
+  unstableOrder: "Elegí una columna para ordenar los registros.",
   sortNotAllowed: "Esa columna no se puede usar para ordenar.",
   filterNotAllowed: "El filtro no es compatible con la columna.",
   geometryUnavailable: "No se pudo leer la geometría como GeoJSON.",

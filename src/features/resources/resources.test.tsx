@@ -135,11 +135,38 @@ describe("resource discovery", () => {
     expect(calls(fetchMock).some((call) => call.url.includes("/data-sources"))).toBe(false);
   });
 
-  it("asks for connection administration when the session cannot list sources", async () => {
-    const fetchMock = installFetch({ permissions: ["data_resources:discover"] });
+  it("lists consultable resources when the session cannot list sources", async () => {
+    const fetchMock = installFetch({
+      permissions: ["data_resources:discover"],
+      handler: (url) => {
+        if (url.includes("/api/v1/data-resources/queryable?")) {
+          return jsonResponse({
+            items: [
+              {
+                id: 15,
+                schema_name: "gis",
+                object_name: "parcelas",
+                object_type: "TABLE",
+                source_name: "catastro",
+                is_active: true,
+                available: true,
+              },
+            ],
+            limit: 100,
+            offset: 0,
+            total: 1,
+          });
+        }
+        throw new Error(`unexpected ${url}`);
+      },
+    });
     renderAt("/admin/recursos");
-    expect(await screen.findByRole("alert")).toHaveTextContent(messages.sourcesPermission);
+    expect(await screen.findByRole("link", { name: messages.queryRecords })).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: messages.discoverSection })).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(messages.connectionLabel)).not.toBeInTheDocument();
     expect(calls(fetchMock).some((call) => call.url.includes("/data-sources"))).toBe(false);
+    expect(calls(fetchMock).some((call) => call.url.includes("/api/v1/data-resources?"))).toBe(false);
   });
 
   it("discovers tables and views and does not register them", async () => {
