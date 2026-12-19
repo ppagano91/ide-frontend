@@ -4,6 +4,7 @@ import { BackLink } from "../../components/BackLink.tsx";
 import { ConfirmDialog } from "../../components/ConfirmDialog.tsx";
 import { StatusBadge } from "../../components/StatusBadge.tsx";
 import { useToasts } from "../../components/toast-context.ts";
+import { assignedPermissionCount } from "../../i18n/format.ts";
 import { text } from "../../i18n/messages.ts";
 import { ApiError, asApiError, isAbortError } from "../../services/api/errors.ts";
 import { describeProfileError } from "../auth/error-text.ts";
@@ -16,7 +17,7 @@ export function ProfileDetailPage() {
   const creating = profileId === undefined;
   const id = Number(profileId);
   const navigate = useNavigate();
-  const { callApi, refresh } = useAuth();
+  const { callApi, refresh, permissions: callerPermissions } = useAuth();
   const toasts = useToasts();
   const [profile, setProfile] = useState<AccessProfile | null>(null);
   const [permissions, setPermissions] = useState<PermissionItem[]>([]);
@@ -25,7 +26,7 @@ export function ProfileDetailPage() {
   const [description, setDescription] = useState("");
   const [error, setError] = useState<ApiError | null>(null);
   const [pending, setPending] = useState(false);
-  const [removing, setRemoving] = useState<string | null>(null);
+  const [busyPermission, setBusyPermission] = useState<string | null>(null);
   const [statusConfirm, setStatusConfirm] = useState(false);
 
   const load = useCallback(
@@ -133,7 +134,10 @@ export function ProfileDetailPage() {
   }
 
   async function changePermission(permission: string, assign: boolean) {
-    setPending(true);
+    if (busyPermission !== null) {
+      return;
+    }
+    setBusyPermission(permission);
     try {
       const saved = parseProfile(
         await callApi({
@@ -142,13 +146,12 @@ export function ProfileDetailPage() {
         }),
       );
       setProfile(saved);
-      setRemoving(null);
       toasts.success(text("profileSaved"));
       await refresh();
     } catch (caught) {
       toasts.error(describeProfileError(asApiError(caught)));
     } finally {
-      setPending(false);
+      setBusyPermission(null);
     }
   }
 
@@ -157,6 +160,8 @@ export function ProfileDetailPage() {
   }
 
   const assigned = new Set(profile?.permissions ?? []);
+  const orderedPermissions = [...permissions].sort((left, right) => left.code.localeCompare(right.code));
+  const assignedCount = orderedPermissions.filter((permission) => assigned.has(permission.code)).length;
 
   return (
     <section className="panel">
@@ -209,31 +214,33 @@ export function ProfileDetailPage() {
               {profile.isActive ? text("deactivateProfile") : text("activateProfile")}
             </button>
           </div>
-          <h2>{text("profilePermissions")}</h2>
-          <ul>
-            {permissions.map((permission) => (
-              <li key={permission.code} className="row-actions">
-                <span>{permissionLabel(permission.code)}</span>
-                {assigned.has(permission.code) ? (
-                  <button
-                    type="button"
-                    className="button secondary"
-                    onClick={() => setRemoving(permission.code)}
-                  >
-                    {text("removePermission")}
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    className="button secondary"
-                    disabled={pending}
-                    onClick={() => void changePermission(permission.code, true)}
-                  >
-                    {text("assignPermission")}
-                  </button>
-                )}
-              </li>
-            ))}
+          <div className="permission-assign-head">
+            <h2>{text("profilePermissions")}</h2>
+            <p className="permission-assign-count">
+              {assignedPermissionCount(assignedCount, orderedPermissions.length)}
+            </p>
+          </div>
+          <ul className="permission-assign">
+            {orderedPermissions.map((permission) => {
+              const checked = assigned.has(permission.code);
+              const canAssign = callerPermissions.includes(permission.code);
+              const inputId = `profile-permission-${permission.code}`;
+              return (
+                <li key={permission.code} className="permission-row">
+                  <input
+                    id={inputId}
+                    type="checkbox"
+                    checked={checked}
+                    disabled={busyPermission !== null || (!checked && !canAssign)}
+                    onChange={(event) => void changePermission(permission.code, event.target.checked)}
+                  />
+                  <label htmlFor={inputId}>
+                    <span>{permissionLabel(permission.code)}</span>
+                    <code>{permission.code}</code>
+                  </label>
+                </li>
+              );
+            })}
           </ul>
         </>
       ) : null}
@@ -245,16 +252,6 @@ export function ProfileDetailPage() {
           pending={pending}
           onCancel={() => setStatusConfirm(false)}
           onConfirm={() => void changeStatus()}
-        />
-      ) : null}
-      {removing ? (
-        <ConfirmDialog
-          title={text("removePermissionTitle")}
-          description={text("removePermissionBody")}
-          confirmLabel={text("removePermission")}
-          pending={pending}
-          onCancel={() => setRemoving(null)}
-          onConfirm={() => void changePermission(removing, false)}
         />
       ) : null}
     </section>
