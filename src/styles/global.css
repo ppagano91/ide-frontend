@@ -359,16 +359,93 @@ code {
   font-weight: 600;
 }
 
+.publication-block {
+  display: grid;
+  gap: 16px;
+}
+
+.publication-block .toolbar h2 {
+  margin: 0;
+}
+
+.publication-facts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 24px;
+  width: min(100%, 40rem);
+  margin: 0;
+}
+
+.publication-facts div {
+  display: grid;
+  grid-template-columns: 6.5rem minmax(0, 1fr);
+  align-items: center;
+  gap: 8px 12px;
+  min-width: 0;
+}
+
+.publication-facts dt {
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.publication-facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.geoservices {
+  display: grid;
+  gap: 8px;
+  width: min(100%, 40rem);
+}
+
+.geoservices h3 {
+  margin: 0;
+  font-size: 1rem;
+}
+
 .service-list {
   display: grid;
   gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
 .service-row {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  gap: 8px 12px;
+  gap: 12px;
+  min-height: 56px;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+}
+
+.service-copy {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.service-name {
+  font-weight: 600;
+}
+
+.service-hint {
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.service-actions {
+  display: inline-flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
 }
 
 .technical-details {
@@ -1128,6 +1205,10 @@ tbody tr:last-child td {
   }
 
   .permission-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .publication-facts {
     grid-template-columns: 1fr;
   }
 

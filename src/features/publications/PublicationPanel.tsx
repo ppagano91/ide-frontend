@@ -352,7 +352,7 @@ export function PublicationPanel({ dataset }: { dataset: Dataset }) {
   const published = publication?.validationStatus === "VALID";
 
   return (
-    <section>
+    <section className="publication-block">
       <div className="toolbar">
         <h2>{text("publicationTitle")}</h2>
         <div className="row-actions">
@@ -388,7 +388,7 @@ export function PublicationPanel({ dataset }: { dataset: Dataset }) {
         </p>
       ) : null}
       {publication ? (
-        <dl className="detail-facts">
+        <dl className="publication-facts">
           <div>
             <dt>{text("datasetStatus")}</dt>
             <dd>
@@ -418,26 +418,29 @@ export function PublicationPanel({ dataset }: { dataset: Dataset }) {
         </dl>
       ) : null}
       {services ? (
-        <div className="service-list">
-          <ServiceRow
-            name={text("publicationWms")}
-            url={services.wmsUrl}
-            available={services.wmsAvailable}
-            copyLabel={text("copyWms")}
-            openLabel={text("openWms")}
-            onCopied={() => toasts.success(text("urlCopied"))}
-            onCopyFailed={() => toasts.error(text("urlCopyFailed"))}
-          />
-          <ServiceRow
-            name={text("publicationWfs")}
-            url={services.wfsUrl}
-            available={services.wfsAvailable}
-            copyLabel={text("copyWfs")}
-            openLabel={text("openWfs")}
-            onCopied={() => toasts.success(text("urlCopied"))}
-            onCopyFailed={() => toasts.error(text("urlCopyFailed"))}
-          />
-        </div>
+        <section className="geoservices" aria-labelledby="geoservices-heading">
+          <h3 id="geoservices-heading">{text("publicationGeoservices")}</h3>
+          <ul className="service-list">
+            <ServiceRow
+              name={text("publicationWms")}
+              hint={services.wmsAvailable ? text("publicationWmsHint") : text("publicationUnchecked")}
+              url={services.wmsUrl}
+              copyLabel={text("copyWms")}
+              openLabel={text("openWms")}
+              onCopied={() => toasts.success(text("urlCopied"))}
+              onCopyFailed={() => toasts.error(text("urlCopyFailed"))}
+            />
+            <ServiceRow
+              name={text("publicationWfs")}
+              hint={services.wfsAvailable ? text("publicationWfsHint") : text("publicationUnchecked")}
+              url={services.wfsUrl}
+              copyLabel={text("copyWfs")}
+              openLabel={text("openWfs")}
+              onCopied={() => toasts.success(text("urlCopied"))}
+              onCopyFailed={() => toasts.error(text("urlCopyFailed"))}
+            />
+          </ul>
+        </section>
       ) : null}
       {mode === "publish" ? (
         <form className="form" onSubmit={requestPublish} noValidate>
@@ -664,16 +667,16 @@ function InstanceFields({
 
 function ServiceRow({
   name,
+  hint,
   url,
-  available,
   copyLabel,
   openLabel,
   onCopied,
   onCopyFailed,
 }: {
   name: string;
+  hint: string;
   url: string;
-  available: boolean;
   copyLabel: string;
   openLabel: string;
   onCopied: () => void;
@@ -689,10 +692,12 @@ function ServiceRow({
   }
 
   return (
-    <div className="service-row">
-      <span>{name}</span>
-      {available ? null : <span className="hint">{text("publicationUnchecked")}</span>}
-      <div className="row-actions">
+    <li className="service-row">
+      <div className="service-copy">
+        <span className="service-name">{name}</span>
+        <span className="service-hint">{hint}</span>
+      </div>
+      <div className="service-actions">
         <IconButton label={copyLabel} onClick={() => void copy()}>
           <Copy aria-hidden="true" />
         </IconButton>
@@ -700,7 +705,7 @@ function ServiceRow({
           <ExternalLink aria-hidden="true" />
         </IconAnchor>
       </div>
-    </div>
+    </li>
   );
 }
 

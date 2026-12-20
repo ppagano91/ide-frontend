@@ -197,8 +197,10 @@ describe("dataset publication", () => {
     expect(await screen.findByText(messages.publicationPublished)).toBeInTheDocument();
     const wms = "http://203.0.113.20:8080/geoserver/ide/wms?service=WMS&request=GetCapabilities";
     const wfs = "http://203.0.113.20:8080/geoserver/ide/wfs?service=WFS&request=GetCapabilities";
+    expect(screen.getByRole("heading", { name: messages.publicationGeoservices })).toBeInTheDocument();
     expect(screen.getByText(messages.publicationWms)).toBeInTheDocument();
     expect(screen.getByText(messages.publicationWfs)).toBeInTheDocument();
+    expect(screen.getByText(messages.publicationCreated)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: messages.openWms })).toHaveAttribute("href", wms);
     expect(screen.getByRole("link", { name: messages.openWfs })).toHaveAttribute("href", wfs);
     const writeText = vi.fn().mockResolvedValue(undefined);
