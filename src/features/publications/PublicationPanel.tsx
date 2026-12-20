@@ -1,7 +1,7 @@
-import { ExternalLink, RefreshCw, Upload } from "lucide-react";
+import { Copy, ExternalLink, RefreshCw, Upload } from "lucide-react";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { ConfirmDialog } from "../../components/ConfirmDialog.tsx";
-import { IconButton } from "../../components/IconButton.tsx";
+import { IconAnchor, IconButton } from "../../components/IconButton.tsx";
 import { StatusBadge } from "../../components/StatusBadge.tsx";
 import { useToasts } from "../../components/toast-context.ts";
 import { text } from "../../i18n/messages.ts";
@@ -278,20 +278,26 @@ export function PublicationPanel({ dataset }: { dataset: Dataset }) {
         </dl>
       ) : null}
       {services ? (
-        <ul className="plain-list">
-          <li>
-            <a href={services.wmsUrl} target="_blank" rel="noreferrer">
-              <ExternalLink aria-hidden="true" /> {text("publicationWms")}
-            </a>
-            {services.wmsAvailable ? null : <span className="hint"> {text("publicationUnchecked")}</span>}
-          </li>
-          <li>
-            <a href={services.wfsUrl} target="_blank" rel="noreferrer">
-              <ExternalLink aria-hidden="true" /> {text("publicationWfs")}
-            </a>
-            {services.wfsAvailable ? null : <span className="hint"> {text("publicationUnchecked")}</span>}
-          </li>
-        </ul>
+        <div className="service-list">
+          <ServiceRow
+            name={text("publicationWms")}
+            url={services.wmsUrl}
+            available={services.wmsAvailable}
+            copyLabel={text("copyWms")}
+            openLabel={text("openWms")}
+            onCopied={() => toasts.success(text("urlCopied"))}
+            onCopyFailed={() => toasts.error(text("urlCopyFailed"))}
+          />
+          <ServiceRow
+            name={text("publicationWfs")}
+            url={services.wfsUrl}
+            available={services.wfsAvailable}
+            copyLabel={text("copyWfs")}
+            openLabel={text("openWfs")}
+            onCopied={() => toasts.success(text("urlCopied"))}
+            onCopyFailed={() => toasts.error(text("urlCopyFailed"))}
+          />
+        </div>
       ) : null}
       {open ? (
         <form className="form" onSubmit={requestPublish} noValidate>
@@ -422,6 +428,48 @@ export function PublicationPanel({ dataset }: { dataset: Dataset }) {
         />
       ) : null}
     </section>
+  );
+}
+
+function ServiceRow({
+  name,
+  url,
+  available,
+  copyLabel,
+  openLabel,
+  onCopied,
+  onCopyFailed,
+}: {
+  name: string;
+  url: string;
+  available: boolean;
+  copyLabel: string;
+  openLabel: string;
+  onCopied: () => void;
+  onCopyFailed: () => void;
+}) {
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(url);
+      onCopied();
+    } catch {
+      onCopyFailed();
+    }
+  }
+
+  return (
+    <div className="service-row">
+      <span>{name}</span>
+      {available ? null : <span className="hint">{text("publicationUnchecked")}</span>}
+      <div className="row-actions">
+        <IconButton label={copyLabel} onClick={() => void copy()}>
+          <Copy aria-hidden="true" />
+        </IconButton>
+        <IconAnchor label={openLabel} href={url}>
+          <ExternalLink aria-hidden="true" />
+        </IconAnchor>
+      </div>
+    </div>
   );
 }
 

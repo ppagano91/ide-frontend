@@ -36,7 +36,12 @@ export function PublicLayout() {
         </div>
       </header>
       <main id="contenido" className="content public-content">
-        {auth.status !== "authenticated" && auth.error ? (
+        {auth.sessionEnded ? (
+          <p className="alert" role="status">
+            {text("sessionEnded")}
+          </p>
+        ) : null}
+        {auth.status !== "authenticated" && auth.error && !auth.sessionEnded ? (
           <p className="alert" role="alert">
             {describeError(auth.error)}
           </p>

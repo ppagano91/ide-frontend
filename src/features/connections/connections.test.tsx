@@ -147,10 +147,12 @@ describe("connection administration", () => {
     expect(sessionStorage.length).toBe(0);
   });
 
-  it("sends an anonymous visitor from administration to the access screen", async () => {
+  it("sends an anonymous visitor from administration to the public home", async () => {
     const fetchMock = installFetch({ anonymous: true });
     renderAt("/admin/conexiones");
-    expect(await screen.findByRole("heading", { name: messages.loginTitle })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: messages.publicTitle })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: messages.loginTitle })).not.toBeInTheDocument();
+    expect(screen.queryByText(messages.sessionEnded)).not.toBeInTheDocument();
     expect(dataCalls(fetchMock)).toHaveLength(0);
     expect(navigateTo).not.toHaveBeenCalled();
   });
@@ -442,8 +444,8 @@ describe("connection administration", () => {
       dataSource: () => errorBody("unauthenticated", "Authentication is required.", 401),
     });
     renderAt("/admin/conexiones");
-    expect(await screen.findByRole("heading", { name: messages.loginTitle })).toBeInTheDocument();
-    expect(screen.getByRole("alert")).toHaveTextContent(messages.sessionExpired);
+    expect(await screen.findByRole("heading", { name: messages.publicTitle })).toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent(messages.sessionEnded);
     expect(navigateTo).not.toHaveBeenCalled();
     expect(dataCalls(forbidden).length).toBeGreaterThan(0);
   });

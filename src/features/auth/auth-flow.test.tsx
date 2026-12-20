@@ -151,7 +151,8 @@ describe("browser session", () => {
       screen.queryByRole("heading", { name: messages.connectionsTitle }),
     ).not.toBeInTheDocument();
     resolveSession(jsonResponse({ authenticated: false }));
-    expect(await screen.findByRole("heading", { name: messages.loginTitle })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: messages.publicTitle })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: messages.loginTitle })).not.toBeInTheDocument();
     expect(navigateTo).not.toHaveBeenCalled();
   });
 
@@ -186,13 +187,14 @@ describe("browser session", () => {
       me: () => jsonResponse(userBody(["data_sources:manage"])),
     });
     renderAt("/admin");
-    expect(await screen.findByRole("heading", { name: messages.adminTitle })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: messages.accountName })).toBeInTheDocument();
     const identity = screen.getByText(messages.signedInAs).closest("p");
     expect(identity).toHaveTextContent(messages.accountName);
     expect(identity).not.toHaveTextContent("user-1");
     expect(screen.getByText(messages.permissionSources)).toBeInTheDocument();
     expect(screen.getByText(messages.technicalDetails)).toBeInTheDocument();
     expect(screen.getByText("data_sources:manage")).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: messages.adminTitle })).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: messages.connections })).toBeInTheDocument();
     expect(navigateTo).not.toHaveBeenCalled();
   });
@@ -206,8 +208,10 @@ describe("browser session", () => {
     const identity = (await screen.findByText(messages.signedInAs)).closest("p");
     expect(identity).toHaveTextContent("Ana Pérez");
     expect(identity).not.toHaveTextContent("user-1");
-    expect(screen.getByText(messages.displayName).closest("div, dl")?.textContent).toContain("Ana Pérez");
+    expect(screen.getByRole("heading", { name: "Ana Pérez" })).toBeInTheDocument();
+    expect(screen.getByText(messages.userActive)).toBeInTheDocument();
     expect(screen.getByText(messages.technicalDetails).closest("details")?.textContent).toContain("user-1");
+    expect(screen.getByRole("table").textContent).toContain("user-1");
   });
 
   it("does not use the subject as the visible account name", async () => {
@@ -306,9 +310,10 @@ describe("browser session", () => {
         ),
     });
     renderAt("/admin");
-    expect(await screen.findByRole("heading", { name: messages.loginTitle })).toBeInTheDocument();
-    expect(screen.getByRole("alert")).toHaveTextContent(messages.sessionExpired);
-    expect(screen.queryByRole("heading", { name: messages.adminTitle })).not.toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: messages.publicTitle })).toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent(messages.sessionEnded);
+    expect(screen.queryByRole("heading", { name: messages.loginTitle })).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: messages.accountName })).not.toBeInTheDocument();
     expect(screen.queryByText(/Authentication is required/i)).not.toBeInTheDocument();
     expect(navigateTo).not.toHaveBeenCalled();
   });
@@ -452,6 +457,44 @@ describe("browser session", () => {
     await user.click(await screen.findByRole("button", { name: messages.logout }));
     await user.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: messages.logout }));
     expect(await screen.findByRole("alert")).toHaveTextContent(messages.invalidResponse);
+    expect(navigateTo).not.toHaveBeenCalled();
+  });
+
+  it("ends the session when the tab becomes visible and the cookie is gone", async () => {
+    let authenticated = true;
+    installFetch({
+      session: () =>
+        authenticated
+          ? jsonResponse(sessionBody(["data_sources:manage"]))
+          : jsonResponse({ authenticated: false }),
+      me: () => jsonResponse(userBody(["data_sources:manage"])),
+    });
+    renderAt("/admin");
+    expect(await screen.findByRole("heading", { name: messages.accountName })).toBeInTheDocument();
+    authenticated = false;
+    window.dispatchEvent(new Event("focus"));
+    expect(await screen.findByRole("heading", { name: messages.publicTitle })).toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent(messages.sessionEnded);
+    expect(screen.queryByRole("heading", { name: messages.loginTitle })).not.toBeInTheDocument();
+    expect(navigateTo).not.toHaveBeenCalled();
+  });
+
+  it("keeps the session when focus revalidation fails on the network", async () => {
+    const fetchMock = installFetch({
+      session: () => jsonResponse(sessionBody(["data_sources:manage"])),
+      me: () => jsonResponse(userBody(["data_sources:manage"])),
+    });
+    renderAt("/admin");
+    expect(await screen.findByRole("heading", { name: messages.accountName })).toBeInTheDocument();
+    fetchMock.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    window.dispatchEvent(new Event("focus"));
+    await vi.waitFor(() => {
+      expect(fetchMock.mock.calls.some((call) => String(call[0]).endsWith("/api/v1/auth/session"))).toBe(
+        true,
+      );
+    });
+    expect(screen.getByRole("heading", { name: messages.accountName })).toBeInTheDocument();
+    expect(screen.queryByText(messages.sessionEnded)).not.toBeInTheDocument();
     expect(navigateTo).not.toHaveBeenCalled();
   });
 

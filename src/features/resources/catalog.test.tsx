@@ -809,7 +809,8 @@ describe("resource catalog", () => {
       handler: () => errorBody("unauthenticated", "Authentication is required.", 401),
     });
     renderAt("/admin/recursos?section=registered");
-    expect(await screen.findByRole("heading", { name: messages.loginTitle })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: messages.publicTitle })).toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent(messages.sessionEnded);
     expect(navigateTo).not.toHaveBeenCalled();
     expect(calls(forbidden).some((call) => call.method !== "GET")).toBe(false);
   });

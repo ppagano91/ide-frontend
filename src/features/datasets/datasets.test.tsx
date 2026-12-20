@@ -330,6 +330,7 @@ describe("datasets", () => {
       handler: () => errorBody("unauthenticated", 401),
     });
     renderAt("/admin/datasets");
-    expect(await screen.findByRole("heading", { name: messages.loginTitle })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: messages.publicTitle })).toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent(messages.sessionEnded);
   });
 });

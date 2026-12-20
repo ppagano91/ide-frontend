@@ -559,7 +559,8 @@ describe("record query", () => {
       handler: () => errorBody("unauthenticated", 401),
     });
     renderAt("/admin/registros?resource=15");
-    expect(await screen.findByRole("heading", { name: messages.loginTitle })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: messages.publicTitle })).toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent(messages.sessionEnded);
     expect(navigateTo).not.toHaveBeenCalled();
   });
 

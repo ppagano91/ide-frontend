@@ -12,59 +12,51 @@ export function HomePage() {
   }
   return (
     <section className="panel">
-      <h1>{text("adminTitle")}</h1>
-      <dl className="facts">
-        <dt>{text("displayName")}</dt>
-        <dd>{accountLabel(user)}</dd>
-        <dt>{text("datasetStatus")}</dt>
-        <dd>
-          <StatusBadge tone={user.isActive ? "ok" : "muted"}>
-            {user.isActive ? text("userActive") : text("userInactive")}
-          </StatusBadge>
-        </dd>
-        <dt>{text("permissions")}</dt>
-        <dd>
-          {user.permissions.length === 0 ? (
-            text("noPermissions")
-          ) : (
-            <ul className="permission-list">
-              {user.permissions.map((permission) => (
-                <li key={permission}>{permissionLabel(permission)}</li>
-              ))}
-            </ul>
-          )}
-        </dd>
-      </dl>
+      <div className="summary-head">
+        <h1>{accountLabel(user)}</h1>
+        <StatusBadge tone={user.isActive ? "ok" : "muted"}>
+          {user.isActive ? text("userActive") : text("userInactive")}
+        </StatusBadge>
+      </div>
+      {user.permissions.length === 0 ? (
+        <p className="hint">{text("noPermissions")}</p>
+      ) : (
+        <ul className="permission-grid">
+          {user.permissions.map((permission) => (
+            <li key={permission}>{permissionLabel(permission)}</li>
+          ))}
+        </ul>
+      )}
       <details className="technical-details">
         <summary>{text("technicalDetails")}</summary>
-        <dl className="facts">
-          <dt>{text("subject")}</dt>
-          <dd>{user.subject}</dd>
-          <dt>{text("issuer")}</dt>
-          <dd>{user.issuer}</dd>
-          {user.expiresAt ? (
-            <>
-              <dt>{text("expires")}</dt>
-              <dd>
-                <time dateTime={user.expiresAt}>{formatTimestamp(user.expiresAt)}</time>
-              </dd>
-            </>
-          ) : null}
-          {user.permissions.length > 0 ? (
-            <>
-              <dt>{text("permissions")}</dt>
-              <dd>
-                <ul className="permission-list">
-                  {user.permissions.map((permission) => (
-                    <li key={permission}>
-                      <code>{permission}</code>
-                    </li>
-                  ))}
-                </ul>
-              </dd>
-            </>
-          ) : null}
-        </dl>
+        <table className="tech-table">
+          <tbody>
+            <tr>
+              <th scope="row">{text("subject")}</th>
+              <td>{user.subject}</td>
+            </tr>
+            <tr>
+              <th scope="row">{text("issuer")}</th>
+              <td>{user.issuer}</td>
+            </tr>
+            {user.expiresAt ? (
+              <tr>
+                <th scope="row">{text("expires")}</th>
+                <td>
+                  <time dateTime={user.expiresAt}>{formatTimestamp(user.expiresAt)}</time>
+                </td>
+              </tr>
+            ) : null}
+            {user.permissions.map((permission) => (
+              <tr key={permission}>
+                <th scope="row">{text("permissions")}</th>
+                <td>
+                  <code>{permission}</code>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
       </details>
     </section>
   );

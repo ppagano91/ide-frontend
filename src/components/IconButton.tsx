@@ -55,6 +55,40 @@ export function IconButton({
   );
 }
 
+export function IconAnchor({
+  label,
+  href,
+  children,
+  className,
+}: {
+  label: string;
+  href: string;
+  children: ReactNode;
+  className?: string;
+}) {
+  const tip = useTooltip<HTMLAnchorElement>(label);
+  return (
+    <>
+      <a
+        ref={tip.ref}
+        href={href}
+        target="_blank"
+        rel="noreferrer"
+        className={classes(className)}
+        aria-label={label}
+        onPointerDown={tip.onPointerDown}
+        onMouseEnter={tip.onMouseEnter}
+        onMouseLeave={tip.onMouseLeave}
+        onFocus={tip.onFocus}
+        onBlur={tip.onBlur}
+      >
+        {children}
+      </a>
+      {tip.tooltip}
+    </>
+  );
+}
+
 export function IconLink({
   label,
   to,

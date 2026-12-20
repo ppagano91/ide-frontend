@@ -10,6 +10,7 @@ export type AuthContextValue = {
   user: AuthUser | null;
   permissions: readonly string[];
   error: ApiError | null;
+  sessionEnded: boolean;
   logoutPending: boolean;
   login: () => void;
   logout: () => Promise<void>;

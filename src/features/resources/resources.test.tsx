@@ -324,7 +324,8 @@ describe("resource discovery", () => {
       handler: () => errorBody("unauthenticated", "Authentication is required.", 401),
     });
     renderAt("/admin/recursos");
-    expect(await screen.findByRole("heading", { name: messages.loginTitle })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: messages.publicTitle })).toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent(messages.sessionEnded);
     expect(navigateTo).not.toHaveBeenCalled();
     expect(calls(forbidden).some((call) => call.method !== "GET")).toBe(false);
   });

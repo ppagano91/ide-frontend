@@ -195,11 +195,19 @@ describe("dataset publication", () => {
     const dialog = screen.getByRole("alertdialog", { name: messages.publicationConfirmTitle });
     await user.click(within(dialog).getByRole("button", { name: messages.publishDataset }));
     expect(await screen.findByText(messages.publicationPublished)).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: new RegExp(messages.publicationWms) })).toHaveAttribute(
-      "href",
-      "http://203.0.113.20:8080/geoserver/ide/wms?service=WMS&request=GetCapabilities",
-    );
-    expect(screen.getByRole("link", { name: new RegExp(messages.publicationWfs) })).toBeInTheDocument();
+    const wms = "http://203.0.113.20:8080/geoserver/ide/wms?service=WMS&request=GetCapabilities";
+    const wfs = "http://203.0.113.20:8080/geoserver/ide/wfs?service=WFS&request=GetCapabilities";
+    expect(screen.getByText(messages.publicationWms)).toBeInTheDocument();
+    expect(screen.getByText(messages.publicationWfs)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: messages.openWms })).toHaveAttribute("href", wms);
+    expect(screen.getByRole("link", { name: messages.openWfs })).toHaveAttribute("href", wfs);
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText } });
+    await user.click(screen.getByRole("button", { name: messages.copyWms }));
+    expect(writeText).toHaveBeenCalledWith(wms);
+    expect(await screen.findByText(messages.urlCopied)).toBeInTheDocument();
+    await user.hover(screen.getByRole("button", { name: messages.copyWfs }));
+    expect(screen.getByRole("tooltip", { hidden: true })).toHaveTextContent(messages.copyWfs);
     const created = fetchMock.mock.calls.find(
       (call) =>
         String(call[0]).endsWith("/api/v1/publications") &&

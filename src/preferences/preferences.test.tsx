@@ -188,7 +188,7 @@ describe("visual preferences", () => {
     installFetch(["data_sources:manage", "data_resources:discover"]);
     const user = userEvent.setup();
     const first = renderAt("/admin");
-    expect(await screen.findByRole("heading", { name: messages.adminTitle })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Ana Pérez" })).toBeInTheDocument();
     expect(screen.getAllByRole("button", { name: messages.activateDark })).toHaveLength(1);
     expect(document.querySelector("[data-sidebar]")).toHaveAttribute("data-sidebar", "expanded");
     expect(screen.getByRole("link", { name: messages.connections })).toBeInTheDocument();
@@ -221,7 +221,7 @@ describe("visual preferences", () => {
     localStorage.setItem(sidebarKey, "collapsed");
     installFetch(["data_resources:discover"]);
     renderAt("/admin");
-    expect(await screen.findByRole("heading", { name: messages.adminTitle })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Ana Pérez" })).toBeInTheDocument();
     expect(document.querySelector("[data-sidebar]")).toHaveAttribute("data-sidebar", "collapsed");
     expect(screen.queryByRole("link", { name: messages.connections })).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: messages.resources })).toBeInTheDocument();
@@ -243,7 +243,7 @@ describe("visual preferences", () => {
     installFetch(["data_sources:manage", "data_resources:discover"]);
     const user = userEvent.setup();
     renderAt("/admin");
-    expect(await screen.findByRole("heading", { name: messages.adminTitle })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Ana Pérez" })).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: messages.connections })).not.toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: messages.openMenu }));
     const connections = await screen.findByRole("link", { name: messages.connections });
