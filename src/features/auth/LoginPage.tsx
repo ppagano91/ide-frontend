@@ -22,7 +22,6 @@ export function LoginPage() {
       <section className="card">
         <p className="eyebrow">{text("productName")}</p>
         <h1>{text("loginTitle")}</h1>
-        <p>{text("loginIntro")}</p>
         {auth.error ? <p role="alert">{describeError(auth.error)}</p> : null}
         {loginFailed ? <p role="alert">{text("loginFailed")}</p> : null}
         <button type="button" className="button" onClick={auth.login}>

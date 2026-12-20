@@ -131,8 +131,11 @@ describe("access administration", () => {
     expect(screen.queryByRole("link", { name: messages.profiles })).not.toBeInTheDocument();
     expect(await screen.findByText("Ana")).toBeInTheDocument();
     expect(screen.getByText("Luis")).toBeInTheDocument();
-    await userEventApi.type(screen.getByLabelText(messages.userSearch), "Ana");
-    await userEventApi.click(screen.getByRole("button", { name: messages.userSearch }));
+    await userEventApi.type(screen.getByRole("textbox", { name: messages.userSearch }), "Ana");
+    const search = screen.getByRole("button", { name: messages.userSearch });
+    expect(search).toHaveAttribute("aria-label", messages.userSearch);
+    expect(search).toHaveClass("icon-button");
+    await userEventApi.click(search);
     expect(await screen.findByText("Ana")).toBeInTheDocument();
     expect(screen.queryByText("Luis")).not.toBeInTheDocument();
     await userEventApi.click(screen.getByRole("link", { name: messages.userDetail }));

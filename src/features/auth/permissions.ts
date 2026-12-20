@@ -18,11 +18,24 @@ const labels: Record<string, MessageKey> = {
   [PERMISSIONS.profilesManage]: "permissionProfiles",
 };
 
+export const WORKSPACE_PERMISSIONS = [
+  PERMISSIONS.dataSourcesManage,
+  PERMISSIONS.dataResourcesDiscover,
+  PERMISSIONS.dataResourcesManage,
+  PERMISSIONS.datasetsManage,
+  PERMISSIONS.usersManage,
+  PERMISSIONS.profilesManage,
+] as const;
+
 export function hasAnyPermission(
   granted: readonly string[],
   required: readonly string[],
 ): boolean {
   return required.some((permission) => granted.includes(permission));
+}
+
+export function canOpenWorkspace(granted: readonly string[]): boolean {
+  return hasAnyPermission(granted, WORKSPACE_PERMISSIONS);
 }
 
 export function permissionLabel(permission: string): string {

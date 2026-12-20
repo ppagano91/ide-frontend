@@ -1,6 +1,6 @@
-import { Eye } from "lucide-react";
+import { Eye, Search } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
-import { IconLink } from "../../components/IconButton.tsx";
+import { IconButton, IconLink } from "../../components/IconButton.tsx";
 import { StatusBadge } from "../../components/StatusBadge.tsx";
 import { pageRange } from "../../i18n/format.ts";
 import { text } from "../../i18n/messages.ts";
@@ -67,9 +67,9 @@ export function UsersPage() {
           {text("userSearch")}
           <input id="user-query" value={query} onChange={(event) => setQuery(event.target.value)} />
         </label>
-        <button type="submit" className="button secondary">
-          {text("userSearch")}
-        </button>
+        <IconButton type="submit" label={text("userSearch")}>
+          <Search aria-hidden="true" size={18} />
+        </IconButton>
       </form>
       {error ? (
         <p className="alert" role="alert">

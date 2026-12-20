@@ -111,10 +111,26 @@ describe("browser session", () => {
     installFetch({ session: () => jsonResponse({ authenticated: false }) });
     renderAt("/");
     expect(await screen.findByRole("heading", { name: messages.publicTitle })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: messages.login })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: messages.login })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: messages.login })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: messages.login })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: messages.administration })).not.toBeInTheDocument();
+    expect(screen.queryByText(/visor cartográfico/)).not.toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: messages.connectionsTitle })).not.toBeInTheDocument();
     expect(navigateTo).not.toHaveBeenCalled();
+  });
+
+  it("starts the backend login from the header without opening the access page", async () => {
+    const fetchMock = installFetch({
+      session: () => jsonResponse({ authenticated: false }),
+    });
+    const user = userEvent.setup();
+    renderAt("/");
+    await user.click(await screen.findByRole("button", { name: messages.login }));
+    expect(navigateTo).toHaveBeenCalledTimes(1);
+    expect(navigateTo).toHaveBeenCalledWith("http://127.0.0.1:8000/api/v1/auth/login");
+    expect(screen.queryByRole("heading", { name: messages.loginTitle })).not.toBeInTheDocument();
+    const urls = fetchMock.mock.calls.map((call) => String(call[0]));
+    expect(urls.some((url) => url.includes("/auth/login"))).toBe(false);
   });
 
   it("does not render a protected screen before the session is resolved", async () => {
@@ -146,6 +162,7 @@ describe("browser session", () => {
     const user = userEvent.setup();
     renderAt("/acceso");
     expect(await screen.findByRole("heading", { name: messages.loginTitle })).toBeInTheDocument();
+    expect(screen.queryByText(/tokens del proveedor/)).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: messages.activateDark })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: messages.activateLight })).not.toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: messages.login }));
@@ -173,7 +190,8 @@ describe("browser session", () => {
     const identity = screen.getByText(messages.signedInAs).closest("p");
     expect(identity).toHaveTextContent(messages.accountName);
     expect(identity).not.toHaveTextContent("user-1");
-    expect(screen.getAllByText("user-1").length).toBeGreaterThan(0);
+    expect(screen.getByText(messages.permissionSources)).toBeInTheDocument();
+    expect(screen.getByText(messages.technicalDetails)).toBeInTheDocument();
     expect(screen.getByText("data_sources:manage")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: messages.connections })).toBeInTheDocument();
     expect(navigateTo).not.toHaveBeenCalled();
@@ -189,7 +207,7 @@ describe("browser session", () => {
     expect(identity).toHaveTextContent("Ana Pérez");
     expect(identity).not.toHaveTextContent("user-1");
     expect(screen.getByText(messages.displayName).closest("div, dl")?.textContent).toContain("Ana Pérez");
-    expect(screen.getAllByText("user-1").length).toBeGreaterThan(0);
+    expect(screen.getByText(messages.technicalDetails).closest("details")?.textContent).toContain("user-1");
   });
 
   it("does not use the subject as the visible account name", async () => {
@@ -251,6 +269,25 @@ describe("browser session", () => {
     expect(screen.queryByRole("link", { name: messages.datasets })).not.toBeInTheDocument();
     expect(screen.queryByRole("link", { name: messages.users })).not.toBeInTheDocument();
     expect(screen.queryByRole("link", { name: messages.profiles })).not.toBeInTheDocument();
+  });
+
+  it("shows administration to a partial session and hides it without workspace permissions", async () => {
+    installFetch({
+      session: () => jsonResponse(sessionBody(["data_resources:discover"])),
+      me: () => jsonResponse(userBody(["data_resources:discover"])),
+    });
+    const discoverView = renderAt("/");
+    expect(await screen.findByRole("link", { name: messages.administration })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Ir a la administración" })).not.toBeInTheDocument();
+    discoverView.unmount();
+
+    installFetch({
+      session: () => jsonResponse(sessionBody([])),
+      me: () => jsonResponse(userBody([])),
+    });
+    renderAt("/");
+    expect(await screen.findByRole("heading", { name: messages.publicTitle })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: messages.administration })).not.toBeInTheDocument();
   });
 
   it("treats 401 as a signed-out session", async () => {

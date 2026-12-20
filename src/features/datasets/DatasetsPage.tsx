@@ -1,7 +1,7 @@
-import { Eye, Plus } from "lucide-react";
+import { Eye, ListFilter, Plus } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router";
-import { IconLink } from "../../components/IconButton.tsx";
+import { IconButton, IconLink } from "../../components/IconButton.tsx";
 import { StatusBadge } from "../../components/StatusBadge.tsx";
 import { pageRange } from "../../i18n/format.ts";
 import { text } from "../../i18n/messages.ts";
@@ -92,9 +92,9 @@ export function DatasetsPage() {
             <option value="INACTIVE">{text("datasetInactive")}</option>
           </select>
         </label>
-        <button type="submit" className="button secondary">
-          {text("applyFilters")}
-        </button>
+        <IconButton type="submit" label={text("applyFilters")}>
+          <ListFilter aria-hidden="true" size={18} />
+        </IconButton>
       </form>
       {error ? (
         <p className="alert" role="alert">

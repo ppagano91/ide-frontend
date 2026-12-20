@@ -128,6 +128,33 @@ describe("datasets", () => {
     expect(await screen.findByRole("heading", { name: messages.datasetsTitle })).toBeInTheDocument();
   });
 
+  it("applies dataset filters from the compact action", async () => {
+    const fetchMock = installFetch({
+      permissions: ["datasets:manage"],
+      handler: (url) => {
+        if (url.includes("/api/v1/datasets?")) {
+          return jsonResponse({ items: [dataset()], limit: 50, offset: 0, total: 1 });
+        }
+        throw new Error(url);
+      },
+    });
+    const user = userEvent.setup();
+    renderAt("/admin/datasets");
+    expect(await screen.findByText("gis.parcels")).toBeInTheDocument();
+    await user.type(screen.getByRole("textbox", { name: messages.datasetSearch }), "parcels");
+    await user.selectOptions(screen.getByLabelText(messages.datasetStatus), "ACTIVE");
+    const apply = screen.getByRole("button", { name: messages.applyFilters });
+    expect(apply).toHaveAttribute("aria-label", messages.applyFilters);
+    expect(apply).toHaveClass("icon-button");
+    await user.click(apply);
+    expect(
+      fetchMock.mock.calls.some((call) => {
+        const url = String(call[0]);
+        return url.includes("/api/v1/datasets?") && url.includes("q=parcels") && url.includes("status=ACTIVE");
+      }),
+    ).toBe(true);
+  });
+
   it("shows an empty list", async () => {
     installFetch({
       permissions: ["datasets:manage"],

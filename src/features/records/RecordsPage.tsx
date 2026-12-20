@@ -1,4 +1,4 @@
-import { Braces, MapPinned, X } from "lucide-react";
+import { Braces, ListFilter, MapPinned, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router";
 import { SidePanel } from "../../components/SidePanel.tsx";
@@ -845,9 +845,9 @@ function FilterEditor({
           >
             {text("addFilter")}
           </button>
-          <button type="button" className="button" onClick={apply}>
-            {text("applyFilters")}
-          </button>
+          <IconButton label={text("applyFilters")} onClick={apply}>
+            <ListFilter aria-hidden="true" size={18} />
+          </IconButton>
           <button
             type="button"
             className="button secondary"

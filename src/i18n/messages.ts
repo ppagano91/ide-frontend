@@ -14,8 +14,6 @@ export const messages = {
   profiles: "Perfiles",
   checkingSession: "Comprobando la sesión…",
   loginTitle: "Acceso",
-  loginIntro:
-    "La sesión se inicia en el servidor. El navegador no guarda los tokens del proveedor de identidad.",
   login: "Iniciar sesión",
   loginFailed: "No se pudo completar el inicio de sesión. Puede intentarlo de nuevo.",
   logout: "Cerrar sesión",
@@ -31,13 +29,8 @@ export const messages = {
   openMenu: "Abrir menú",
   closeMenu: "Cerrar menú",
   publicTitle: "Infraestructura de Datos Espaciales",
-  publicIntro: "Este es el acceso público de la IDE.",
-  publicScope:
-    "El catálogo, los geoservicios y el visor cartográfico se incorporarán en fases posteriores.",
-  openAdmin: "Ir a la administración",
   adminTitle: "Administración",
-  homeIntro: "Desde aquí se administran las funciones reservadas a la sesión autenticada.",
-  sessionTitle: "Sesión actual",
+  technicalDetails: "Datos técnicos",
   subject: "Sujeto",
   issuer: "Emisor",
   expires: "Vencimiento",
