@@ -19,6 +19,10 @@ import { UsersPage } from "../../features/access/UsersPage.tsx";
 import { DatasetCreatePage } from "../../features/datasets/DatasetCreatePage.tsx";
 import { DatasetDetailPage } from "../../features/datasets/DatasetDetailPage.tsx";
 import { DatasetsPage } from "../../features/datasets/DatasetsPage.tsx";
+import { GeoserverCreatePage } from "../../features/geoserver/GeoserverCreatePage.tsx";
+import { GeoserverDetailPage } from "../../features/geoserver/GeoserverDetailPage.tsx";
+import { GeoserverLayout } from "../../features/geoserver/GeoserverLayout.tsx";
+import { GeoserverPage } from "../../features/geoserver/GeoserverPage.tsx";
 import { RecordsPage } from "../../features/records/RecordsPage.tsx";
 import { ResourcesPage } from "../../features/resources/ResourcesPage.tsx";
 import { NotFoundPage } from "../../pages/NotFoundPage.tsx";
@@ -128,6 +132,15 @@ export const appRoutes: RouteObject[] = [
             <ProfileDetailPage />
           </RequirePermission>
         ),
+      },
+      {
+        path: "geoserver",
+        element: <GeoserverLayout />,
+        children: [
+          { index: true, element: <GeoserverPage /> },
+          { path: "nueva", element: <GeoserverCreatePage /> },
+          { path: ":instanceId", element: <GeoserverDetailPage /> },
+        ],
       },
     ],
   },

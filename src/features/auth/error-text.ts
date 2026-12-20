@@ -52,7 +52,43 @@ const codes: Record<string, MessageKey> = {
   last_admin: "lastAdmin",
   permission_escalation: "permissionEscalation",
   user_disabled: "userDisabled",
+  url_conflict: "urlConflict",
+  authentication_failed: "geoserverAuthFailed",
+  geoserver_timeout: "geoserverTimeout",
+  redirect_not_allowed: "geoserverRedirect",
+  geoserver_unexpected: "geoserverUnexpected",
+  dataset_inactive: "publicationDatasetInactive",
+  dataset_private: "publicationDatasetPrivate",
+  geometry_missing: "publicationGeometryMissing",
+  geometry_ambiguous: "publicationGeometryAmbiguous",
+  srid_invalid: "publicationSridInvalid",
+  publication_name_invalid: "publicationNameInvalid",
+  publication_exists: "publicationExists",
+  datastore_conflict: "publicationDatastoreConflict",
+  layer_conflict: "publicationLayerConflict",
+  layer_missing: "publicationLayerMissing",
+  publication_not_ready: "publicationNotReady",
+  publication_failed: "publicationFailed",
+  compensation_failed: "publicationCompensationFailed",
+  workspace_not_found: "publicationWorkspaceMissing",
+  geoserver_unavailable: "publicationGeoserverUnavailable",
+  publication_not_found: "publicationMissing",
+  geoserver_not_found: "geoserverMissing",
 };
+
+export function describePublicationError(error: ApiError): string {
+  if (error.code === "not_found") {
+    return text("datasetMissing");
+  }
+  return describeError(error);
+}
+
+export function describeGeoserverError(error: ApiError): string {
+  if (error.code === "not_found") {
+    return text("geoserverMissing");
+  }
+  return describeError(error);
+}
 
 export function describeUserError(error: ApiError): string {
   if (error.code === "not_found") {

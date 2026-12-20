@@ -6,6 +6,7 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   Rows3,
+  Server,
   Shield,
   Table2,
   Users,
@@ -77,6 +78,13 @@ const items: NavItem[] = [
     end: false,
     icon: Shield,
     permissions: [PERMISSIONS.profilesManage],
+  },
+  {
+    to: "/admin/geoserver",
+    label: text("geoserver"),
+    end: false,
+    icon: Server,
+    permissions: [PERMISSIONS.geoserverManage],
   },
 ];
 

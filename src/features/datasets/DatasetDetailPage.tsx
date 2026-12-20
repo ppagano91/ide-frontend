@@ -10,6 +10,7 @@ import { ApiError, asApiError, isAbortError } from "../../services/api/errors.ts
 import { describeDatasetError } from "../auth/error-text.ts";
 import { useAuth } from "../auth/auth-state.ts";
 import { datasetPath, parseDataset, type Dataset } from "./api.ts";
+import { PublicationPanel } from "../publications/PublicationPanel.tsx";
 import { DatasetForm, type DatasetDraft } from "./DatasetForm.tsx";
 
 export function DatasetDetailPage() {
@@ -180,6 +181,7 @@ export function DatasetDetailPage() {
               {dataset.visibility === "PUBLIC" ? text("makeDatasetPrivate") : text("makeDatasetPublic")}
             </button>
           </div>
+          <PublicationPanel dataset={dataset} />
           <DatasetForm
             key={dataset.updatedAt}
             dataset={dataset}
