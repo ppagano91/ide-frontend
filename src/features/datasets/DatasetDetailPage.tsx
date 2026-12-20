@@ -119,7 +119,7 @@ export function DatasetDetailPage() {
   }
 
   return (
-    <section className="panel">
+    <section className="panel dataset-detail">
       <div className="toolbar">
         <div className="row-actions">
           <BackLink to="/admin/datasets" />
@@ -132,64 +132,69 @@ export function DatasetDetailPage() {
         </p>
       ) : null}
       {dataset ? (
-        <>
-          <dl className="detail-facts">
-            <div>
-              <dt>{text("datasetCode")}</dt>
-              <dd>{dataset.code}</dd>
+        <div className="dataset-detail-body">
+          <div className="dataset-detail-main">
+            <dl className="detail-facts">
+              <div>
+                <dt>{text("datasetCode")}</dt>
+                <dd>{dataset.code}</dd>
+              </div>
+              <div>
+                <dt>{text("datasetStatus")}</dt>
+                <dd>
+                  <StatusBadge tone={dataset.status === "ACTIVE" ? "ok" : "muted"}>
+                    {dataset.status === "ACTIVE" ? text("datasetActive") : text("datasetInactive")}
+                  </StatusBadge>
+                </dd>
+              </div>
+              <div>
+                <dt>{text("datasetVisibility")}</dt>
+                <dd>
+                  {dataset.visibility === "PUBLIC" ? text("datasetPublic") : text("datasetPrivate")}
+                </dd>
+              </div>
+              <div>
+                <dt>{text("datasetUpdated")}</dt>
+                <dd>
+                  <time dateTime={dataset.updatedAt}>{formatTimestamp(dataset.updatedAt)}</time>
+                </dd>
+              </div>
+            </dl>
+            <section>
+              <h2>{text("datasetResource")}</h2>
+              <p>
+                {dataset.resource.schemaName}.{dataset.resource.objectName}
+              </p>
+              {!dataset.resource.isActive ? (
+                <p className="hint">{text("datasetResourceInactive")}</p>
+              ) : null}
+              {!dataset.resource.sourceIsActive ? (
+                <p className="hint">{text("datasetSourceInactive")}</p>
+              ) : null}
+            </section>
+            <div className="row-actions">
+              <button type="button" className="button secondary" onClick={() => setConfirm("status")}>
+                {dataset.status === "ACTIVE" ? text("deactivateDataset") : text("activateDataset")}
+              </button>
+              <button
+                type="button"
+                className="button secondary"
+                onClick={() => setConfirm("visibility")}
+              >
+                {dataset.visibility === "PUBLIC" ? text("makeDatasetPrivate") : text("makeDatasetPublic")}
+              </button>
             </div>
-            <div>
-              <dt>{text("datasetStatus")}</dt>
-              <dd>
-                <StatusBadge tone={dataset.status === "ACTIVE" ? "ok" : "muted"}>
-                  {dataset.status === "ACTIVE" ? text("datasetActive") : text("datasetInactive")}
-                </StatusBadge>
-              </dd>
-            </div>
-            <div>
-              <dt>{text("datasetVisibility")}</dt>
-              <dd>
-                {dataset.visibility === "PUBLIC" ? text("datasetPublic") : text("datasetPrivate")}
-              </dd>
-            </div>
-            <div>
-              <dt>{text("datasetUpdated")}</dt>
-              <dd>
-                <time dateTime={dataset.updatedAt}>{formatTimestamp(dataset.updatedAt)}</time>
-              </dd>
-            </div>
-          </dl>
-          <section>
-            <h2>{text("datasetResource")}</h2>
-            <p>
-              {dataset.resource.schemaName}.{dataset.resource.objectName}
-            </p>
-            {!dataset.resource.isActive ? <p className="hint">{text("datasetResourceInactive")}</p> : null}
-            {!dataset.resource.sourceIsActive ? (
-              <p className="hint">{text("datasetSourceInactive")}</p>
-            ) : null}
-          </section>
-          <div className="row-actions">
-            <button type="button" className="button secondary" onClick={() => setConfirm("status")}>
-              {dataset.status === "ACTIVE" ? text("deactivateDataset") : text("activateDataset")}
-            </button>
-            <button
-              type="button"
-              className="button secondary"
-              onClick={() => setConfirm("visibility")}
-            >
-              {dataset.visibility === "PUBLIC" ? text("makeDatasetPrivate") : text("makeDatasetPublic")}
-            </button>
+            <DatasetForm
+              key={dataset.updatedAt}
+              dataset={dataset}
+              pending={pending}
+              submitLabel={text("save")}
+              compactSubmit
+              onSubmit={(draft) => void save(draft)}
+            />
           </div>
           <PublicationPanel dataset={dataset} />
-          <DatasetForm
-            key={dataset.updatedAt}
-            dataset={dataset}
-            pending={pending}
-            submitLabel={text("save")}
-            onSubmit={(draft) => void save(draft)}
-          />
-        </>
+        </div>
       ) : null}
       {confirm && dataset ? (
         <ConfirmDialog

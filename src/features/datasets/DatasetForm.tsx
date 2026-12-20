@@ -1,3 +1,4 @@
+import { Save } from "lucide-react";
 import { useEffect, useState } from "react";
 import { text } from "../../i18n/messages.ts";
 import { asApiError, isAbortError } from "../../services/api/errors.ts";
@@ -21,11 +22,13 @@ export function DatasetForm({
   dataset,
   pending,
   submitLabel,
+  compactSubmit = false,
   onSubmit,
 }: {
   dataset?: Dataset;
   pending: boolean;
   submitLabel: string;
+  compactSubmit?: boolean;
   onSubmit: (draft: DatasetDraft) => void;
 }) {
   const { callApi } = useAuth();
@@ -134,9 +137,18 @@ export function DatasetForm({
           onChange={(event) => setDraft({ ...draft, description: event.target.value })}
         />
       </label>
-      <button type="submit" className="button" disabled={pending || draft.resourceId === ""}>
-        {pending ? text("working") : submitLabel}
-      </button>
+      {compactSubmit ? (
+        <div className="form-actions">
+          <button type="submit" className="button" disabled={pending || draft.resourceId === ""}>
+            <Save aria-hidden="true" size={16} />
+            {pending ? text("working") : submitLabel}
+          </button>
+        </div>
+      ) : (
+        <button type="submit" className="button" disabled={pending || draft.resourceId === ""}>
+          {pending ? text("working") : submitLabel}
+        </button>
+      )}
     </form>
   );
 }

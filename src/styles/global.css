@@ -359,20 +359,56 @@ code {
   font-weight: 600;
 }
 
+.dataset-detail {
+  width: min(100%, 1120px);
+  margin-inline: auto;
+}
+
+.dataset-detail-body {
+  display: grid;
+  gap: 20px;
+  align-items: start;
+}
+
+.dataset-detail-body:has(.publication-block) {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+
+.dataset-detail-main,
 .publication-block {
   display: grid;
   gap: 16px;
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
 }
 
+.dataset-detail-main h2,
 .publication-block .toolbar h2 {
   margin: 0;
 }
 
+.publication-block .toolbar .row-actions {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.dataset-detail .form {
+  max-width: none;
+}
+
+.form-actions {
+  display: flex;
+  justify-content: flex-end;
+}
+
 .publication-facts {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px 24px;
-  width: min(100%, 40rem);
+  grid-template-columns: 1fr;
+  gap: 10px;
+  width: 100%;
   margin: 0;
 }
 
@@ -397,7 +433,7 @@ code {
 .geoservices {
   display: grid;
   gap: 8px;
-  width: min(100%, 40rem);
+  width: 100%;
 }
 
 .geoservices h3 {
@@ -1209,6 +1245,10 @@ tbody tr:last-child td {
   }
 
   .publication-facts {
+    grid-template-columns: 1fr;
+  }
+
+  .dataset-detail-body:has(.publication-block) {
     grid-template-columns: 1fr;
   }
 

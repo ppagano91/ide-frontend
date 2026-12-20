@@ -363,20 +363,24 @@ export function PublicationPanel({ dataset }: { dataset: Dataset }) {
           ) : null}
           {eligible && !published && mode === null ? (
             <>
-              <IconButton
-                label={text("publishNewLayer")}
+              <button
+                type="button"
+                className="button secondary"
                 disabled={pending}
                 onClick={() => void openForm("publish")}
               >
-                <Upload aria-hidden="true" />
-              </IconButton>
-              <IconButton
-                label={text("linkExistingLayer")}
+                <Upload aria-hidden="true" size={16} />
+                {text("publishNewLayer")}
+              </button>
+              <button
+                type="button"
+                className="button secondary"
                 disabled={pending}
                 onClick={() => void openForm("link")}
               >
-                <Link2 aria-hidden="true" />
-              </IconButton>
+                <Link2 aria-hidden="true" size={16} />
+                {text("linkExistingLayer")}
+              </button>
             </>
           ) : null}
         </div>
