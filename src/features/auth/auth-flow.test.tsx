@@ -192,8 +192,11 @@ describe("browser session", () => {
     expect(identity).toHaveTextContent(messages.accountName);
     expect(identity).not.toHaveTextContent("user-1");
     expect(screen.getByText(messages.permissionSources)).toBeInTheDocument();
-    expect(screen.getByText(messages.technicalDetails)).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: messages.permissions })).toBeInTheDocument();
+    expect(screen.getByLabelText(`1 ${messages.permissions}`)).toHaveTextContent("1");
+    expect(screen.getByText(messages.technicalDetails).closest("details")).not.toHaveAttribute("open");
     expect(screen.getByText("data_sources:manage")).toBeInTheDocument();
+    expect(screen.getAllByText(messages.permissions)).toHaveLength(1);
     expect(screen.queryByRole("heading", { name: messages.adminTitle })).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: messages.connections })).toBeInTheDocument();
     expect(navigateTo).not.toHaveBeenCalled();

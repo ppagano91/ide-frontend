@@ -43,6 +43,23 @@ export type PublicationServices = {
   wfsAvailable: boolean;
 };
 
+export type ExistingLayer = {
+  workspaceName: string;
+  datastoreName: string;
+  layerName: string;
+};
+
+export type LayerInspection = {
+  workspaceName: string;
+  datastoreName: string;
+  layerName: string;
+  nativeName: string;
+  srid: number;
+  databaseName: string;
+  schemaName: string;
+  dbtype: string;
+};
+
 export type PublicationDraft = {
   geoserverId: string;
   workspaceName: string;
@@ -62,6 +79,24 @@ export function publicationTargetsPath(): string {
 
 export function publicationWorkspacesPath(instanceId: number): string {
   return `/api/v1/publications/targets/${instanceId}/workspaces`;
+}
+
+export function publicationLayersPath(instanceId: number, workspace: string): string {
+  return `/api/v1/publications/targets/${instanceId}/layers?workspace=${encodeURIComponent(workspace)}`;
+}
+
+export function publicationLayerInspectPath(
+  instanceId: number,
+  workspace: string,
+  datastore: string,
+  layer: string,
+  datasetId: number,
+): string {
+  return `/api/v1/publications/targets/${instanceId}/layers/${encodeURIComponent(workspace)}/${encodeURIComponent(datastore)}/${encodeURIComponent(layer)}?dataset_id=${datasetId}`;
+}
+
+export function publicationLinkPath(): string {
+  return "/api/v1/publications/link";
 }
 
 export function publicationsPath(datasetId: number): string {
@@ -94,6 +129,41 @@ export function parseTargets(payload: unknown): PublicationTarget[] {
       baseUrl: requiredText(item.base_url),
     };
   });
+}
+
+export function parseLayers(payload: unknown): ExistingLayer[] {
+  if (!isRecord(payload) || !Array.isArray(payload.items)) {
+    throw invalidResponse();
+  }
+  return payload.items.map((item) => {
+    if (!isRecord(item)) {
+      throw invalidResponse();
+    }
+    return {
+      workspaceName: requiredText(item.workspace_name),
+      datastoreName: requiredText(item.datastore_name),
+      layerName: requiredText(item.layer_name),
+    };
+  });
+}
+
+export function parseInspection(payload: unknown): LayerInspection {
+  if (!isRecord(payload)) {
+    throw invalidResponse();
+  }
+  if ("password" in payload || "credential_reference" in payload) {
+    throw invalidResponse();
+  }
+  return {
+    workspaceName: requiredText(payload.workspace_name),
+    datastoreName: requiredText(payload.datastore_name),
+    layerName: requiredText(payload.layer_name),
+    nativeName: requiredText(payload.native_name),
+    srid: requiredId(payload.srid),
+    databaseName: requiredText(payload.database_name),
+    schemaName: requiredText(payload.schema_name),
+    dbtype: requiredText(payload.dbtype),
+  };
 }
 
 export function parseWorkspaces(payload: unknown): string[] {

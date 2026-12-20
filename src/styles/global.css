@@ -265,6 +265,11 @@ code {
   padding-left: 1.2rem;
 }
 
+.account-summary {
+  width: min(100%, 720px);
+  margin-inline: auto;
+}
+
 .summary-head {
   display: flex;
   flex-wrap: wrap;
@@ -276,13 +281,61 @@ code {
   margin: 0;
 }
 
+.permission-panel {
+  display: grid;
+  gap: 12px;
+  padding: 12px 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+
+.permission-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.permission-panel h2 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.permission-count {
+  min-width: 1.5rem;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--chip, var(--line));
+  color: var(--text);
+  font-size: 0.85rem;
+  text-align: center;
+}
+
 .permission-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px 16px;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 8px 12px;
   margin: 0;
   padding: 0;
   list-style: none;
+}
+
+.permission-grid li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.permission-grid svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  color: var(--muted);
+}
+
+.tech-table code + code {
+  margin-left: 8px;
 }
 
 .tech-table {

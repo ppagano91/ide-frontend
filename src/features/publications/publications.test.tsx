@@ -182,7 +182,7 @@ describe("dataset publication", () => {
     const user = userEvent.setup();
     renderAt("/admin/datasets/9");
     expect(await screen.findByRole("heading", { name: messages.publicationTitle })).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: messages.publishDataset }));
+    await user.click(screen.getByRole("button", { name: messages.publishNewLayer }));
     expect(await screen.findByLabelText(messages.publicationInstance)).toBeInTheDocument();
     await user.selectOptions(screen.getByLabelText(messages.publicationInstance), "2");
     expect(await screen.findByRole("option", { name: "ide" })).toBeInTheDocument();
@@ -245,7 +245,8 @@ describe("dataset publication", () => {
     });
     const closed = renderAt("/admin/datasets/9");
     expect(await screen.findByText(messages.publicationEligible)).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: messages.publishDataset })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: messages.publishNewLayer })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: messages.linkExistingLayer })).not.toBeInTheDocument();
     closed.unmount();
 
     installFetch({
@@ -276,7 +277,7 @@ describe("dataset publication", () => {
     });
     const user = userEvent.setup();
     renderAt("/admin/datasets/9");
-    await user.click(await screen.findByRole("button", { name: messages.publishDataset }));
+    await user.click(await screen.findByRole("button", { name: messages.publishNewLayer }));
     await user.selectOptions(await screen.findByLabelText(messages.publicationInstance), "2");
     await screen.findByRole("option", { name: "ide" });
     await user.selectOptions(screen.getByLabelText(messages.publicationWorkspace), "ide");
@@ -289,5 +290,109 @@ describe("dataset publication", () => {
       within(screen.getByRole("alertdialog")).getByRole("button", { name: messages.publishDataset }),
     );
     expect(await screen.findByText(new RegExp(messages.publicationSridInvalid))).toBeInTheDocument();
+  });
+
+  it("links an existing layer after showing the inspected summary", async () => {
+    let linked = false;
+    const fetchMock = installFetch({
+      permissions: ["datasets:manage", "publications:manage"],
+      handler: (url, init) => {
+        if (url.includes("/api/v1/datasets/resources")) {
+          return jsonResponse({ items: [], limit: 50, offset: 0, total: 0 });
+        }
+        if (url.endsWith("/api/v1/datasets/9")) {
+          return jsonResponse(dataset());
+        }
+        if (url.includes("/api/v1/publications?dataset_id=9")) {
+          return jsonResponse({
+            items: linked
+              ? [publication({ datastore_name: "externo", layer_name: "manzanas_ext", layer_managed: false, datastore_managed: false })]
+              : [],
+          });
+        }
+        if (url.endsWith("/api/v1/publications/targets")) {
+          return jsonResponse({
+            items: [{ id: 2, name: "principal", base_url: "http://203.0.113.20:8080/geoserver" }],
+          });
+        }
+        if (url.endsWith("/api/v1/publications/targets/2/workspaces")) {
+          return jsonResponse({ items: ["ide"] });
+        }
+        if (url.includes("/api/v1/publications/targets/2/layers?workspace=ide")) {
+          return jsonResponse({
+            items: [{ workspace_name: "ide", datastore_name: "externo", layer_name: "manzanas_ext" }],
+          });
+        }
+        if (url.includes("/api/v1/publications/targets/2/layers/ide/externo/manzanas_ext")) {
+          return jsonResponse({
+            workspace_name: "ide",
+            datastore_name: "externo",
+            layer_name: "manzanas_ext",
+            native_name: "ct_manzanas",
+            srid: 97433,
+            database_name: "geo",
+            schema_name: "catastro",
+            dbtype: "postgis",
+          });
+        }
+        if (url.endsWith("/api/v1/publications/link") && init?.method === "POST") {
+          linked = true;
+          return jsonResponse(
+            publication({
+              datastore_name: "externo",
+              layer_name: "manzanas_ext",
+              feature_type_name: "manzanas_ext",
+              layer_managed: false,
+              datastore_managed: false,
+            }),
+            201,
+          );
+        }
+        if (url.endsWith("/api/v1/publications/5/services")) {
+          return jsonResponse({
+            qualified_name: "ide:manzanas_ext",
+            wms_url: "http://203.0.113.20:8080/geoserver/ide/wms?service=WMS&request=GetCapabilities",
+            wfs_url: "http://203.0.113.20:8080/geoserver/ide/wfs?service=WFS&request=GetCapabilities",
+            wms_available: true,
+            wfs_available: true,
+          });
+        }
+        throw new Error(`${init?.method ?? "GET"} ${url}`);
+      },
+    });
+    const user = userEvent.setup();
+    renderAt("/admin/datasets/9");
+    await user.click(await screen.findByRole("button", { name: messages.linkExistingLayer }));
+    await user.selectOptions(await screen.findByLabelText(messages.publicationInstance), "2");
+    await screen.findByRole("option", { name: "ide" });
+    await user.selectOptions(screen.getByLabelText(messages.publicationWorkspace), "ide");
+    await screen.findByRole("option", { name: "manzanas_ext · externo" });
+    await user.selectOptions(screen.getByLabelText(messages.publicationLayer), "externo::manzanas_ext");
+    expect(await screen.findByText("externo")).toBeInTheDocument();
+    expect(screen.getAllByText("catastro.ct_manzanas").length).toBeGreaterThan(1);
+    expect(screen.getByText("97433")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: messages.linkExistingLayer }));
+    const dialog = screen.getByRole("alertdialog", { name: messages.publicationLinkConfirmTitle });
+    await user.click(within(dialog).getByRole("button", { name: messages.linkExistingLayer }));
+    expect(await screen.findByText(messages.publicationLinkedNotice)).toBeInTheDocument();
+    expect(screen.getByText(messages.publicationLinked)).toBeInTheDocument();
+    expect(screen.getByText("ide:manzanas_ext")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: messages.openWms })).toBeInTheDocument();
+    const created = fetchMock.mock.calls.find(
+      (call) =>
+        String(call[0]).endsWith("/api/v1/publications/link") &&
+        (call[1] as RequestInit | undefined)?.method === "POST",
+    );
+    if (!created) {
+      throw new Error("missing link");
+    }
+    expect(JSON.parse(String((created[1] as RequestInit).body))).toEqual({
+      dataset_id: 9,
+      geoserver_id: 2,
+      workspace_name: "ide",
+      datastore_name: "externo",
+      layer_name: "manzanas_ext",
+    });
+    expect(new Headers((created[1] as RequestInit).headers).get("X-CSRF-Token")).toBe("csrf-test-value");
   });
 });
