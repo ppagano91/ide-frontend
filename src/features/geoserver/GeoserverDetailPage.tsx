@@ -1,19 +1,23 @@
-import { FolderOpen, Plug, Power, PowerOff } from "lucide-react";
+import { BookOpen, ExternalLink, FileJson, FolderOpen, Globe, Plug, Power, PowerOff } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { Link, useLocation, useParams } from "react-router";
 import { ConfirmDialog } from "../../components/ConfirmDialog.tsx";
-import { IconButton } from "../../components/IconButton.tsx";
+import { IconAnchor, IconButton } from "../../components/IconButton.tsx";
 import { useToasts } from "../../components/toast-context.ts";
 import { formatTimestamp } from "../../i18n/format.ts";
 import { text } from "../../i18n/messages.ts";
 import { ApiError, asApiError, isAbortError } from "../../services/api/errors.ts";
 import { describeGeoserverError } from "../auth/error-text.ts";
 import { useAuth } from "../auth/auth-state.ts";
+import { ActionMenu } from "../publications/OgcServices.tsx";
 import {
+  geoserverAccessPath,
   geoserverInstancePath,
   parseGeoserver,
+  parseGeoserverAccess,
   parseGeoserverVerify,
   parseWorkspaces,
+  type GeoserverAccess,
   type GeoserverInstance,
   type GeoserverVerify,
 } from "./api.ts";
@@ -33,6 +37,8 @@ export function GeoserverDetailPage() {
   const [error, setError] = useState<ApiError | null>(null);
   const [report, setReport] = useState<GeoserverVerify | null>(null);
   const [workspaces, setWorkspaces] = useState<string[] | null>(null);
+  const [access, setAccess] = useState<GeoserverAccess | null>(null);
+  const [accessLoading, setAccessLoading] = useState(false);
   const [busy, setBusy] = useState<Busy | null>(null);
   const [confirm, setConfirm] = useState<ConfirmKind | null>(null);
   const [credential, setCredential] = useState("");
@@ -81,6 +87,33 @@ export function GeoserverDetailPage() {
     void load(controller.signal);
     return () => controller.abort();
   }, [id, load, reloadKey]);
+
+  useEffect(() => {
+    if (id === null || instance === null) {
+      return;
+    }
+    const controller = new AbortController();
+    // oxlint-disable-next-line react/set-state-in-effect
+    setAccessLoading(true);
+    void callApi({ path: geoserverAccessPath(id), signal: controller.signal })
+      .then((payload) => {
+        if (!controller.signal.aborted) {
+          setAccess(parseGeoserverAccess(payload));
+          setAccessLoading(false);
+        }
+      })
+      .catch((caught: unknown) => {
+        if (controller.signal.aborted || isAbortError(caught)) {
+          return;
+        }
+        const apiError = asApiError(caught);
+        if (apiError.kind !== "unauthorized") {
+          setAccess(null);
+        }
+        setAccessLoading(false);
+      });
+    return () => controller.abort();
+  }, [callApi, id, instance]);
 
   async function run(kind: Busy, action: () => Promise<void>) {
     setBusy(kind);
@@ -185,6 +218,13 @@ export function GeoserverDetailPage() {
               )}
             </dd>
           </dl>
+
+          <section className="panel" aria-labelledby="geoserver-access-heading">
+            <h2 id="geoserver-access-heading">{text("geoserverExternalAccess")}</h2>
+            <p className="access-hint">{text("geoserverExternalHint")}</p>
+            {accessLoading ? <p role="status">{text("geoserverAccessLoading")}</p> : null}
+            {access ? <ExternalAccess access={access} /> : null}
+          </section>
 
           <section className="panel">
             <h2>{text("verifyGeoserver")}</h2>
@@ -377,6 +417,54 @@ export function GeoserverDetailPage() {
         </>
       ) : null}
     </section>
+  );
+}
+
+function ExternalAccess({ access }: { access: GeoserverAccess }) {
+  const hasOgc = Boolean(access.documentationUrl || access.openapiUrl || access.apiUrl);
+  if (!access.webUrl && !hasOgc) {
+    return <p className="pending">{text("geoserverAccessEmpty")}</p>;
+  }
+  return (
+    <ul className="service-list">
+      {access.webUrl ? (
+        <li className="service-row">
+          <div className="service-copy">
+            <span className="service-name">{text("geoserver")}</span>
+          </div>
+          <div className="service-actions">
+            <IconAnchor label={text("openGeoserverWeb")} href={access.webUrl}>
+              <ExternalLink aria-hidden="true" size={18} />
+            </IconAnchor>
+          </div>
+        </li>
+      ) : null}
+      {hasOgc ? (
+        <li className="service-row">
+          <div className="service-copy">
+            <span className="service-name">{text("publicationOgcApi")}</span>
+          </div>
+          <div className="service-actions">
+            {access.documentationUrl ? (
+              <IconAnchor label={text("openApiDocumentation")} href={access.documentationUrl}>
+                <BookOpen aria-hidden="true" size={18} />
+              </IconAnchor>
+            ) : access.apiUrl ? (
+              <IconAnchor label={text("openOgcApi")} href={access.apiUrl}>
+                <Globe aria-hidden="true" size={18} />
+              </IconAnchor>
+            ) : null}
+            {access.openapiUrl ? (
+              <ActionMenu label={text("ogcApiMoreActions")}>
+                <IconAnchor label={text("openOpenApi")} href={access.openapiUrl}>
+                  <FileJson aria-hidden="true" size={18} />
+                </IconAnchor>
+              </ActionMenu>
+            ) : null}
+          </div>
+        </li>
+      ) : null}
+    </ul>
   );
 }
 

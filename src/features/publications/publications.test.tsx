@@ -256,27 +256,34 @@ describe("dataset publication", () => {
     expect(screen.getByText(messages.publicationWmts)).toBeInTheDocument();
     expect(screen.getByText(messages.ogcLayerMissing)).toBeInTheDocument();
     expect(screen.getByText(messages.publicationOgcApi)).toBeInTheDocument();
-    expect(screen.getAllByRole("link", { name: messages.openService })[0]).toHaveAttribute("href", wms);
-    expect(screen.getAllByRole("link", { name: messages.openService })[1]).toHaveAttribute("href", wfs);
+    expect(screen.getByRole("link", { name: messages.openWmsCapabilities })).toHaveAttribute("href", wms);
+    expect(screen.getByRole("link", { name: messages.openWfsCapabilities })).toHaveAttribute("href", wfs);
+    expect(screen.getByRole("link", { name: messages.openWmtsCapabilities })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: messages.openApiDocumentation })).toHaveAttribute(
+      "href",
+      "http://203.0.113.20:8080/geoserver/ogc/features/v1/openapi?f=text/html",
+    );
     expect(screen.getByRole("link", { name: messages.openCollection })).toHaveAttribute(
       "href",
       "http://203.0.113.20:8080/geoserver/ogc/features/v1/collections/ide:manzanas_caba?f=text/html",
+    );
+    expect(screen.queryByRole("link", { name: messages.openOpenApi })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: messages.ogcApiMoreActions }));
+    expect(screen.getByRole("link", { name: messages.openOgcApi })).toHaveAttribute(
+      "href",
+      "http://203.0.113.20:8080/geoserver/ogc/features/v1",
     );
     expect(screen.getByRole("link", { name: messages.openOpenApi })).toHaveAttribute(
       "href",
       "http://203.0.113.20:8080/geoserver/ogc/features/v1/openapi?f=application/json",
     );
-    expect(screen.getByRole("link", { name: messages.openApiDocumentation })).toHaveAttribute(
-      "href",
-      "http://203.0.113.20:8080/geoserver/ogc/features/v1/openapi?f=text/html",
-    );
     const writeText = vi.fn().mockResolvedValue(undefined);
     Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText } });
-    await user.click(screen.getAllByRole("button", { name: messages.copyServiceUrl })[0]);
+    await user.click(screen.getByRole("button", { name: messages.copyWms }));
     expect(writeText).toHaveBeenCalledWith(wms);
     expect(await screen.findByText(messages.urlCopied)).toBeInTheDocument();
-    await user.hover(screen.getAllByRole("button", { name: messages.copyServiceUrl })[1]);
-    expect(screen.getByRole("tooltip", { hidden: true })).toHaveTextContent(messages.copyServiceUrl);
+    await user.hover(screen.getByRole("button", { name: messages.copyWfs }));
+    expect(screen.getByRole("tooltip", { hidden: true })).toHaveTextContent(messages.copyWfs);
     const created = fetchMock.mock.calls.find(
       (call) =>
         String(call[0]).endsWith("/api/v1/publications") &&
@@ -443,7 +450,7 @@ describe("dataset publication", () => {
     expect(await screen.findByText(messages.publicationLinkedNotice)).toBeInTheDocument();
     expect(screen.getByText(messages.publicationLinked)).toBeInTheDocument();
     expect(screen.getByText("ide:manzanas_ext")).toBeInTheDocument();
-    expect(screen.getAllByRole("link", { name: messages.openService }).length).toBeGreaterThan(0);
+    expect(screen.getByRole("link", { name: messages.openWmsCapabilities })).toBeInTheDocument();
     const created = fetchMock.mock.calls.find(
       (call) =>
         String(call[0]).endsWith("/api/v1/publications/link") &&
@@ -639,6 +646,8 @@ describe("dataset publication", () => {
     expect(screen.queryByRole("link", { name: messages.openOpenApi })).not.toBeInTheDocument();
     expect(screen.queryByRole("link", { name: messages.openCollection })).not.toBeInTheDocument();
     expect(screen.queryByRole("link", { name: messages.openApiDocumentation })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: messages.ogcApiMoreActions })).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: messages.openWmsCapabilities })).toBeInTheDocument();
     document.documentElement.removeAttribute("data-theme");
   });
 });

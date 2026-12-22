@@ -20,6 +20,17 @@ function errorBody(code: string, status: number): Response {
   return jsonResponse({ error: { code, message: "failed", request_id: "req-geo" } }, status);
 }
 
+function accessBody(overrides: Record<string, unknown> = {}): Record<string, unknown> {
+  return {
+    web_url: "http://127.0.0.1:8080/geoserver/web/",
+    ogc_api_status: "AVAILABLE",
+    api_url: "http://127.0.0.1:8080/geoserver/ogc/features/v1",
+    documentation_url: "http://127.0.0.1:8080/geoserver/ogc/features/v1/openapi?f=text/html",
+    openapi_url: "http://127.0.0.1:8080/geoserver/ogc/features/v1/openapi?f=application/json",
+    ...overrides,
+  };
+}
+
 function instanceBody(overrides: Record<string, unknown> = {}): Record<string, unknown> {
   return {
     id: 3,
@@ -134,6 +145,9 @@ describe("geoserver administration", () => {
         if (init?.method === "POST" && url.endsWith("/api/v1/geoserver/instances")) {
           return jsonResponse(instanceBody(), 201);
         }
+        if (url.endsWith("/api/v1/geoserver/instances/3/access")) {
+          return jsonResponse(accessBody());
+        }
         if (url.endsWith("/api/v1/geoserver/instances/3")) {
           return jsonResponse(instanceBody());
         }
@@ -172,6 +186,9 @@ describe("geoserver administration", () => {
     let active = false;
     installFetch({
       geoserver: (url, init) => {
+        if (url.endsWith("/access")) {
+          return jsonResponse(accessBody());
+        }
         if (url.endsWith("/verify") && init?.method === "POST") {
           return jsonResponse({ reachable: true, authenticated: true, version: "2.25.2" });
         }
@@ -207,6 +224,9 @@ describe("geoserver administration", () => {
   it("shows a verification error toast", async () => {
     installFetch({
       geoserver: (url, init) => {
+        if (url.endsWith("/access")) {
+          return jsonResponse(accessBody());
+        }
         if (url.endsWith("/verify") && init?.method === "POST") {
           return errorBody("authentication_failed", 422);
         }
@@ -223,6 +243,9 @@ describe("geoserver administration", () => {
   it("edits configuration and replaces credentials after confirmation", async () => {
     const fetchMock = installFetch({
       geoserver: (url, init) => {
+        if (url.endsWith("/access")) {
+          return jsonResponse(accessBody());
+        }
         if (init?.method === "PATCH" && url.endsWith("/api/v1/geoserver/instances/3")) {
           return jsonResponse(instanceBody({ name: "catalogo" }));
         }
@@ -250,5 +273,57 @@ describe("geoserver administration", () => {
       throw new Error("Missing credential request.");
     }
     expect(JSON.parse(String((replacedInit as RequestInit).body))).toEqual({ password: "otra-clave" });
+  });
+
+  it("shows verified external access and keeps OpenAPI JSON secondary", async () => {
+    installFetch({
+      geoserver: (url) => {
+        if (url.endsWith("/access")) {
+          return jsonResponse(accessBody());
+        }
+        return jsonResponse(instanceBody());
+      },
+    });
+    const user = userEvent.setup();
+    renderAt("/admin/geoserver/3");
+    expect(await screen.findByRole("heading", { name: messages.geoserverExternalAccess })).toBeInTheDocument();
+    expect(screen.getByText(messages.geoserverExternalHint)).toBeInTheDocument();
+    expect(await screen.findByRole("link", { name: messages.openGeoserverWeb })).toHaveAttribute(
+      "href",
+      "http://127.0.0.1:8080/geoserver/web/",
+    );
+    expect(screen.getByRole("link", { name: messages.openApiDocumentation })).toHaveAttribute(
+      "href",
+      "http://127.0.0.1:8080/geoserver/ogc/features/v1/openapi?f=text/html",
+    );
+    expect(screen.queryByRole("link", { name: messages.openOpenApi })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: messages.ogcApiMoreActions }));
+    expect(screen.getByRole("link", { name: messages.openOpenApi })).toHaveAttribute(
+      "href",
+      "http://127.0.0.1:8080/geoserver/ogc/features/v1/openapi?f=application/json",
+    );
+  });
+
+  it("hides external links that the instance did not verify", async () => {
+    installFetch({
+      geoserver: (url) => {
+        if (url.endsWith("/access")) {
+          return jsonResponse(
+            accessBody({
+              web_url: null,
+              ogc_api_status: "UNAVAILABLE",
+              api_url: null,
+              documentation_url: null,
+              openapi_url: null,
+            }),
+          );
+        }
+        return jsonResponse(instanceBody());
+      },
+    });
+    renderAt("/admin/geoserver/3");
+    expect(await screen.findByText(messages.geoserverAccessEmpty)).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: messages.openGeoserverWeb })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: messages.openApiDocumentation })).not.toBeInTheDocument();
   });
 });

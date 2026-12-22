@@ -36,6 +36,41 @@ export function geoserverInstancePath(id: number): string {
   return `/api/v1/geoserver/instances/${id}`;
 }
 
+export type GeoserverAccess = {
+  webUrl: string | null;
+  ogcApiStatus: string;
+  apiUrl: string | null;
+  documentationUrl: string | null;
+  openapiUrl: string | null;
+};
+
+export function geoserverAccessPath(id: number): string {
+  return `/api/v1/geoserver/instances/${id}/access`;
+}
+
+export function parseGeoserverAccess(value: unknown): GeoserverAccess {
+  if (!isRecord(value)) {
+    throw invalidResponse();
+  }
+  if ("password" in value || "credential_reference" in value) {
+    throw invalidResponse();
+  }
+  return {
+    webUrl: optionalText(value.web_url),
+    ogcApiStatus: requiredText(value.ogc_api_status),
+    apiUrl: optionalText(value.api_url),
+    documentationUrl: optionalText(value.documentation_url),
+    openapiUrl: optionalText(value.openapi_url),
+  };
+}
+
+function optionalText(value: unknown): string | null {
+  if (value === null || value === undefined) {
+    return null;
+  }
+  return requiredText(value);
+}
+
 export function parseGeoserver(value: unknown): GeoserverInstance {
   if (!isRecord(value)) {
     throw invalidResponse();
