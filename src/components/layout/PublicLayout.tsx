@@ -11,6 +11,7 @@ export function PublicLayout() {
   const auth = useAuth();
   const location = useLocation();
   const failureTarget = loginRouteFor(location.search);
+  const viewer = location.pathname === "/visor";
   if (failureTarget !== loginRoute) {
     return <Navigate to={failureTarget} replace />;
   }
@@ -21,7 +22,7 @@ export function PublicLayout() {
     return <StatusView error={auth.error} onRetry={() => void auth.refresh()} />;
   }
   return (
-    <div className="shell">
+    <div className={viewer ? "shell shell-viewer" : "shell"}>
       <a className="skip" href="#contenido">
         {text("skipToContent")}
       </a>
@@ -30,12 +31,20 @@ export function PublicLayout() {
           <span className="eyebrow">{text("productName")}</span>
           <span className="brand-title">{text("appTitle")}</span>
         </NavLink>
+        <nav className="public-nav" aria-label={text("publicNavigation")}>
+          <NavLink to="/" end className="nav-link">
+            {text("home")}
+          </NavLink>
+          <NavLink to="/visor" className="nav-link">
+            {text("viewer")}
+          </NavLink>
+        </nav>
         <div className="header-tools">
           <ThemeControl />
           <SessionBar />
         </div>
       </header>
-      <main id="contenido" className="content public-content">
+      <main id="contenido" className={viewer ? "content viewer-content" : "content public-content"}>
         {auth.sessionEnded ? (
           <p className="alert" role="status">
             {text("sessionEnded")}

@@ -162,6 +162,8 @@ describe("visual preferences", () => {
     await user.tab();
     await user.tab();
     await user.tab();
+    await user.tab();
+    await user.tab();
     expect(screen.getByRole("button", { name: messages.activateDark })).toHaveFocus();
     expect(screen.getByRole("tooltip", { hidden: true })).toHaveTextContent(messages.activateDark);
     await user.tab();

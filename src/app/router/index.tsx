@@ -26,13 +26,20 @@ import { GeoserverPage } from "../../features/geoserver/GeoserverPage.tsx";
 import { PublicationsPage } from "../../features/publications/PublicationsPage.tsx";
 import { RecordsPage } from "../../features/records/RecordsPage.tsx";
 import { ResourcesPage } from "../../features/resources/ResourcesPage.tsx";
+import { ViewerRoute } from "../../features/viewer/ViewerRoute.tsx";
 import { NotFoundPage } from "../../pages/NotFoundPage.tsx";
 
 export const appRoutes: RouteObject[] = [
   { path: loginRoute, element: <LoginPage /> },
   {
     element: <PublicLayout />,
-    children: [{ path: "/", element: <PublicHomePage /> }],
+    children: [
+      { path: "/", element: <PublicHomePage /> },
+      {
+        path: "/visor",
+        element: <ViewerRoute />,
+      },
+    ],
   },
   {
     path: "/admin",
