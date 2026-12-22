@@ -7,10 +7,15 @@ export type PublicationTarget = {
   baseUrl: string;
 };
 
+export const PUBLICATION_PAGE_SIZE = 50;
+
 export type Publication = {
   id: number;
   datasetId: number;
+  datasetCode: string | null;
+  datasetName: string | null;
   geoserverId: number;
+  geoserverName: string | null;
   workspaceName: string;
   datastoreName: string | null;
   layerName: string;
@@ -35,12 +40,23 @@ export type Publication = {
   updatedAt: string;
 };
 
+export type OgcService = {
+  service: string;
+  status: string;
+  capabilitiesUrl: string | null;
+  apiUrl: string | null;
+  collectionUrl: string | null;
+  openapiUrl: string | null;
+  documentationUrl: string | null;
+};
+
 export type PublicationServices = {
   qualifiedName: string;
   wmsUrl: string;
   wfsUrl: string;
   wmsAvailable: boolean;
   wfsAvailable: boolean;
+  items: OgcService[];
 };
 
 export type ExistingLayer = {
@@ -103,6 +119,28 @@ export function publicationsPath(datasetId: number): string {
   return `/api/v1/publications?dataset_id=${datasetId}`;
 }
 
+export function publicationListPath(
+  offset: number,
+  query: string,
+  status: string,
+  geoserverId: string,
+): string {
+  const params = new URLSearchParams({
+    limit: String(PUBLICATION_PAGE_SIZE),
+    offset: String(offset),
+  });
+  if (query !== "") {
+    params.set("q", query);
+  }
+  if (status !== "") {
+    params.set("validation_status", status);
+  }
+  if (geoserverId !== "") {
+    params.set("geoserver_id", geoserverId);
+  }
+  return `/api/v1/publications?${params.toString()}`;
+}
+
 export function publicationPath(publicationId: number): string {
   return `/api/v1/publications/${publicationId}`;
 }
@@ -114,6 +152,17 @@ export function publicationVerifyPath(publicationId: number): string {
 export function publicationServicesPath(publicationId: number): string {
   return `/api/v1/publications/${publicationId}/services`;
 }
+
+export function publicationUnpublishPath(publicationId: number): string {
+  return `/api/v1/publications/${publicationId}/unpublish`;
+}
+
+export type PublicationPage = {
+  items: Publication[];
+  limit: number;
+  offset: number;
+  total: number;
+};
 
 export function parseTargets(payload: unknown): PublicationTarget[] {
   if (!isRecord(payload) || !Array.isArray(payload.items)) {
@@ -174,10 +223,19 @@ export function parseWorkspaces(payload: unknown): string[] {
 }
 
 export function parsePublicationPage(payload: unknown): Publication[] {
+  return parsePublicationList(payload).items;
+}
+
+export function parsePublicationList(payload: unknown): PublicationPage {
   if (!isRecord(payload) || !Array.isArray(payload.items)) {
     throw invalidResponse();
   }
-  return payload.items.map(parsePublication);
+  return {
+    items: payload.items.map(parsePublication),
+    limit: requiredCount(payload.limit),
+    offset: requiredCount(payload.offset),
+    total: requiredCount(payload.total),
+  };
 }
 
 export function parsePublication(payload: unknown): Publication {
@@ -190,7 +248,10 @@ export function parsePublication(payload: unknown): Publication {
   return {
     id: requiredId(payload.id),
     datasetId: requiredId(payload.dataset_id),
+    datasetCode: optionalText(payload.dataset_code ?? null),
+    datasetName: optionalText(payload.dataset_name ?? null),
     geoserverId: requiredId(payload.geoserver_id),
+    geoserverName: optionalText(payload.geoserver_name ?? null),
     workspaceName: requiredText(payload.workspace_name),
     datastoreName: optionalText(payload.datastore_name),
     layerName: requiredText(payload.layer_name),
@@ -223,13 +284,39 @@ export function parseServices(payload: unknown): PublicationServices {
   if ("password" in payload || "credential_reference" in payload) {
     throw invalidResponse();
   }
+  if (!Array.isArray(payload.items)) {
+    throw invalidResponse();
+  }
   return {
     qualifiedName: requiredText(payload.qualified_name),
     wmsUrl: requiredText(payload.wms_url),
     wfsUrl: requiredText(payload.wfs_url),
     wmsAvailable: requiredBoolean(payload.wms_available),
     wfsAvailable: requiredBoolean(payload.wfs_available),
+    items: payload.items.map(parseOgcService),
   };
+}
+
+function parseOgcService(payload: unknown): OgcService {
+  if (!isRecord(payload)) {
+    throw invalidResponse();
+  }
+  return {
+    service: requiredText(payload.service),
+    status: requiredText(payload.status),
+    capabilitiesUrl: optionalText(payload.capabilities_url),
+    apiUrl: optionalText(payload.api_url),
+    collectionUrl: optionalText(payload.collection_url),
+    openapiUrl: optionalText(payload.openapi_url),
+    documentationUrl: optionalText(payload.documentation_url),
+  };
+}
+
+function requiredCount(value: unknown): number {
+  if (typeof value !== "number" || !Number.isInteger(value) || value < 0) {
+    throw invalidResponse();
+  }
+  return value;
 }
 
 function requiredId(value: unknown): number {

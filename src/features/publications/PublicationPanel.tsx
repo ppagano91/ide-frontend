@@ -1,7 +1,7 @@
-import { Copy, ExternalLink, Link2, RefreshCw, Upload } from "lucide-react";
+import { Link2, RefreshCw, Trash2, Unlink, Upload } from "lucide-react";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { ConfirmDialog } from "../../components/ConfirmDialog.tsx";
-import { IconAnchor, IconButton } from "../../components/IconButton.tsx";
+import { IconButton } from "../../components/IconButton.tsx";
 import { StatusBadge } from "../../components/StatusBadge.tsx";
 import { useToasts } from "../../components/toast-context.ts";
 import { text } from "../../i18n/messages.ts";
@@ -21,8 +21,10 @@ import {
   publicationLayerInspectPath,
   publicationLayersPath,
   publicationLinkPath,
+  publicationPath,
   publicationServicesPath,
   publicationTargetsPath,
+  publicationUnpublishPath,
   publicationVerifyPath,
   publicationWorkspacesPath,
   publicationsPath,
@@ -33,6 +35,7 @@ import {
   type PublicationServices,
   type PublicationTarget,
 } from "./api.ts";
+import { OgcServiceList } from "./OgcServices.tsx";
 
 type PanelMode = "publish" | "link" | null;
 
@@ -62,6 +65,7 @@ export function PublicationPanel({ dataset }: { dataset: Dataset }) {
   const [draft, setDraft] = useState<PublicationDraft>(() => emptyDraft(dataset));
   const [mode, setMode] = useState<PanelMode>(null);
   const [confirm, setConfirm] = useState(false);
+  const [lifecycle, setLifecycle] = useState<"unlink" | "unpublish" | null>(null);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -340,6 +344,35 @@ export function PublicationPanel({ dataset }: { dataset: Dataset }) {
       if (apiError.kind !== "unauthorized") {
         toasts.error(describePublicationError(apiError));
       }
+      void load(new AbortController().signal);
+    } finally {
+      setPending(false);
+    }
+  }
+
+  async function confirmLifecycle() {
+    if (!publication || !lifecycle) {
+      return;
+    }
+    setPending(true);
+    try {
+      if (lifecycle === "unlink") {
+        await callApi({ path: publicationPath(publication.id), method: "DELETE" });
+        toasts.success(text("publicationUnlinked"));
+      } else {
+        await callApi({ path: publicationUnpublishPath(publication.id), method: "POST" });
+        toasts.success(text("publicationUnpublished"));
+      }
+      setLifecycle(null);
+      setPublication(null);
+      setServices(null);
+    } catch (caught) {
+      const apiError = asApiError(caught);
+      if (apiError.kind !== "unauthorized") {
+        toasts.error(describePublicationError(apiError));
+      }
+      setLifecycle(null);
+      void load(new AbortController().signal);
     } finally {
       setPending(false);
     }
@@ -359,6 +392,24 @@ export function PublicationPanel({ dataset }: { dataset: Dataset }) {
           {publication ? (
             <IconButton label={text("verifyPublication")} disabled={pending} onClick={() => void verify()}>
               <RefreshCw aria-hidden="true" />
+            </IconButton>
+          ) : null}
+          {publication && !publication.layerManaged ? (
+            <IconButton
+              label={text("unlinkLayer")}
+              disabled={pending}
+              onClick={() => setLifecycle("unlink")}
+            >
+              <Unlink aria-hidden="true" />
+            </IconButton>
+          ) : null}
+          {publication?.layerManaged ? (
+            <IconButton
+              label={text("unpublishLayer")}
+              disabled={pending}
+              onClick={() => setLifecycle("unpublish")}
+            >
+              <Trash2 aria-hidden="true" />
             </IconButton>
           ) : null}
           {eligible && !published && mode === null ? (
@@ -424,26 +475,11 @@ export function PublicationPanel({ dataset }: { dataset: Dataset }) {
       {services ? (
         <section className="geoservices" aria-labelledby="geoservices-heading">
           <h3 id="geoservices-heading">{text("publicationGeoservices")}</h3>
-          <ul className="service-list">
-            <ServiceRow
-              name={text("publicationWms")}
-              hint={services.wmsAvailable ? text("publicationWmsHint") : text("publicationUnchecked")}
-              url={services.wmsUrl}
-              copyLabel={text("copyWms")}
-              openLabel={text("openWms")}
-              onCopied={() => toasts.success(text("urlCopied"))}
-              onCopyFailed={() => toasts.error(text("urlCopyFailed"))}
-            />
-            <ServiceRow
-              name={text("publicationWfs")}
-              hint={services.wfsAvailable ? text("publicationWfsHint") : text("publicationUnchecked")}
-              url={services.wfsUrl}
-              copyLabel={text("copyWfs")}
-              openLabel={text("openWfs")}
-              onCopied={() => toasts.success(text("urlCopied"))}
-              onCopyFailed={() => toasts.error(text("urlCopyFailed"))}
-            />
-          </ul>
+          <OgcServiceList
+            items={services.items}
+            onCopied={() => toasts.success(text("urlCopied"))}
+            onCopyFailed={() => toasts.error(text("urlCopyFailed"))}
+          />
         </section>
       ) : null}
       {mode === "publish" ? (
@@ -612,6 +648,17 @@ export function PublicationPanel({ dataset }: { dataset: Dataset }) {
           onConfirm={() => void (mode === "link" ? link() : publish())}
         />
       ) : null}
+      {lifecycle ? (
+        <ConfirmDialog
+          title={lifecycle === "unlink" ? text("unlinkLayerTitle") : text("unpublishLayerTitle")}
+          description={lifecycle === "unlink" ? text("unlinkLayerBody") : text("unpublishLayerBody")}
+          confirmLabel={lifecycle === "unlink" ? text("unlinkLayer") : text("unpublishLayer")}
+          pending={pending}
+          danger
+          onCancel={() => setLifecycle(null)}
+          onConfirm={() => void confirmLifecycle()}
+        />
+      ) : null}
     </section>
   );
 }
@@ -669,50 +716,6 @@ function InstanceFields({
   );
 }
 
-function ServiceRow({
-  name,
-  hint,
-  url,
-  copyLabel,
-  openLabel,
-  onCopied,
-  onCopyFailed,
-}: {
-  name: string;
-  hint: string;
-  url: string;
-  copyLabel: string;
-  openLabel: string;
-  onCopied: () => void;
-  onCopyFailed: () => void;
-}) {
-  async function copy() {
-    try {
-      await navigator.clipboard.writeText(url);
-      onCopied();
-    } catch {
-      onCopyFailed();
-    }
-  }
-
-  return (
-    <li className="service-row">
-      <div className="service-copy">
-        <span className="service-name">{name}</span>
-        <span className="service-hint">{hint}</span>
-      </div>
-      <div className="service-actions">
-        <IconButton label={copyLabel} onClick={() => void copy()}>
-          <Copy aria-hidden="true" />
-        </IconButton>
-        <IconAnchor label={openLabel} href={url}>
-          <ExternalLink aria-hidden="true" />
-        </IconAnchor>
-      </div>
-    </li>
-  );
-}
-
 function formReady(draft: PublicationDraft): boolean {
   return (
     draft.geoserverId !== "" &&
@@ -738,6 +741,9 @@ function statusLabel(status: string): string {
   }
   if (status === "ERROR") {
     return text("publicationError");
+  }
+  if (status === "NOT_FOUND") {
+    return text("publicationMissingLayer");
   }
   return text("publicationPending");
 }

@@ -23,6 +23,7 @@ import { GeoserverCreatePage } from "../../features/geoserver/GeoserverCreatePag
 import { GeoserverDetailPage } from "../../features/geoserver/GeoserverDetailPage.tsx";
 import { GeoserverLayout } from "../../features/geoserver/GeoserverLayout.tsx";
 import { GeoserverPage } from "../../features/geoserver/GeoserverPage.tsx";
+import { PublicationsPage } from "../../features/publications/PublicationsPage.tsx";
 import { RecordsPage } from "../../features/records/RecordsPage.tsx";
 import { ResourcesPage } from "../../features/resources/ResourcesPage.tsx";
 import { NotFoundPage } from "../../pages/NotFoundPage.tsx";
@@ -130,6 +131,14 @@ export const appRoutes: RouteObject[] = [
         element: (
           <RequirePermission anyOf={[PERMISSIONS.profilesManage]}>
             <ProfileDetailPage />
+          </RequirePermission>
+        ),
+      },
+      {
+        path: "publicaciones",
+        element: (
+          <RequirePermission anyOf={[PERMISSIONS.publicationsManage]}>
+            <PublicationsPage />
           </RequirePermission>
         ),
       },

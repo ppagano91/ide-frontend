@@ -46,6 +46,59 @@ function dataset(overrides: Record<string, unknown> = {}): Record<string, unknow
   };
 }
 
+function services(overrides: Record<string, unknown> = {}): Record<string, unknown> {
+  const wms = "http://203.0.113.20:8080/geoserver/ide/wms?service=WMS&request=GetCapabilities";
+  const wfs = "http://203.0.113.20:8080/geoserver/ide/wfs?service=WFS&request=GetCapabilities";
+  return {
+    qualified_name: "ide:manzanas_caba",
+    wms_url: wms,
+    wfs_url: wfs,
+    wms_available: true,
+    wfs_available: true,
+    items: [
+      {
+        service: "WMS",
+        status: "AVAILABLE",
+        capabilities_url: wms,
+        api_url: null,
+        collection_url: null,
+        openapi_url: null,
+        documentation_url: null,
+      },
+      {
+        service: "WFS",
+        status: "AVAILABLE",
+        capabilities_url: wfs,
+        api_url: null,
+        collection_url: null,
+        openapi_url: null,
+        documentation_url: null,
+      },
+      {
+        service: "WMTS",
+        status: "LAYER_NOT_ANNOUNCED",
+        capabilities_url:
+          "http://203.0.113.20:8080/geoserver/gwc/service/wmts?SERVICE=WMTS&REQUEST=GetCapabilities",
+        api_url: null,
+        collection_url: null,
+        openapi_url: null,
+        documentation_url: null,
+      },
+      {
+        service: "OGC_API_FEATURES",
+        status: "AVAILABLE",
+        capabilities_url: null,
+        api_url: "http://203.0.113.20:8080/geoserver/ogc/features/v1",
+        collection_url:
+          "http://203.0.113.20:8080/geoserver/ogc/features/v1/collections/ide:manzanas_caba?f=text/html",
+        openapi_url: "http://203.0.113.20:8080/geoserver/ogc/features/v1/openapi?f=application/json",
+        documentation_url: "http://203.0.113.20:8080/geoserver/ogc/features/v1/openapi?f=text/html",
+      },
+    ],
+    ...overrides,
+  };
+}
+
 function publication(overrides: Record<string, unknown> = {}): Record<string, unknown> {
   return {
     id: 5,
@@ -153,7 +206,12 @@ describe("dataset publication", () => {
           return jsonResponse(dataset());
         }
         if (url.includes("/api/v1/publications?dataset_id=9")) {
-          return jsonResponse({ items: published ? [publication()] : [] });
+          return jsonResponse({
+            items: published ? [publication()] : [],
+            limit: 50,
+            offset: 0,
+            total: published ? 1 : 0,
+          });
         }
         if (url.endsWith("/api/v1/publications/targets")) {
           return jsonResponse({
@@ -168,13 +226,7 @@ describe("dataset publication", () => {
           return jsonResponse(publication(), 201);
         }
         if (url.endsWith("/api/v1/publications/5/services")) {
-          return jsonResponse({
-            qualified_name: "ide:manzanas_caba",
-            wms_url: "http://203.0.113.20:8080/geoserver/ide/wms?service=WMS&request=GetCapabilities",
-            wfs_url: "http://203.0.113.20:8080/geoserver/ide/wfs?service=WFS&request=GetCapabilities",
-            wms_available: true,
-            wfs_available: true,
-          });
+          return jsonResponse(services());
         }
         throw new Error(`${init?.method ?? "GET"} ${url}`);
       },
@@ -201,15 +253,30 @@ describe("dataset publication", () => {
     expect(screen.getByText(messages.publicationWms)).toBeInTheDocument();
     expect(screen.getByText(messages.publicationWfs)).toBeInTheDocument();
     expect(screen.getByText(messages.publicationCreated)).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: messages.openWms })).toHaveAttribute("href", wms);
-    expect(screen.getByRole("link", { name: messages.openWfs })).toHaveAttribute("href", wfs);
+    expect(screen.getByText(messages.publicationWmts)).toBeInTheDocument();
+    expect(screen.getByText(messages.ogcLayerMissing)).toBeInTheDocument();
+    expect(screen.getByText(messages.publicationOgcApi)).toBeInTheDocument();
+    expect(screen.getAllByRole("link", { name: messages.openService })[0]).toHaveAttribute("href", wms);
+    expect(screen.getAllByRole("link", { name: messages.openService })[1]).toHaveAttribute("href", wfs);
+    expect(screen.getByRole("link", { name: messages.openCollection })).toHaveAttribute(
+      "href",
+      "http://203.0.113.20:8080/geoserver/ogc/features/v1/collections/ide:manzanas_caba?f=text/html",
+    );
+    expect(screen.getByRole("link", { name: messages.openOpenApi })).toHaveAttribute(
+      "href",
+      "http://203.0.113.20:8080/geoserver/ogc/features/v1/openapi?f=application/json",
+    );
+    expect(screen.getByRole("link", { name: messages.openApiDocumentation })).toHaveAttribute(
+      "href",
+      "http://203.0.113.20:8080/geoserver/ogc/features/v1/openapi?f=text/html",
+    );
     const writeText = vi.fn().mockResolvedValue(undefined);
     Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText } });
-    await user.click(screen.getByRole("button", { name: messages.copyWms }));
+    await user.click(screen.getAllByRole("button", { name: messages.copyServiceUrl })[0]);
     expect(writeText).toHaveBeenCalledWith(wms);
     expect(await screen.findByText(messages.urlCopied)).toBeInTheDocument();
-    await user.hover(screen.getByRole("button", { name: messages.copyWfs }));
-    expect(screen.getByRole("tooltip", { hidden: true })).toHaveTextContent(messages.copyWfs);
+    await user.hover(screen.getAllByRole("button", { name: messages.copyServiceUrl })[1]);
+    expect(screen.getByRole("tooltip", { hidden: true })).toHaveTextContent(messages.copyServiceUrl);
     const created = fetchMock.mock.calls.find(
       (call) =>
         String(call[0]).endsWith("/api/v1/publications") &&
@@ -240,7 +307,7 @@ describe("dataset publication", () => {
           return jsonResponse(dataset({ visibility: "PRIVATE" }));
         }
         if (url.includes("/api/v1/publications?dataset_id=9")) {
-          return jsonResponse({ items: [] });
+          return jsonResponse({ items: [], limit: 50, offset: 0, total: 0 });
         }
         throw new Error(url);
       },
@@ -261,7 +328,7 @@ describe("dataset publication", () => {
           return jsonResponse(dataset());
         }
         if (url.includes("/api/v1/publications?dataset_id=9")) {
-          return jsonResponse({ items: [] });
+          return jsonResponse({ items: [], limit: 50, offset: 0, total: 0 });
         }
         if (url.endsWith("/api/v1/publications/targets")) {
           return jsonResponse({
@@ -310,6 +377,9 @@ describe("dataset publication", () => {
             items: linked
               ? [publication({ datastore_name: "externo", layer_name: "manzanas_ext", layer_managed: false, datastore_managed: false })]
               : [],
+            limit: 50,
+            offset: 0,
+            total: linked ? 1 : 0,
           });
         }
         if (url.endsWith("/api/v1/publications/targets")) {
@@ -351,13 +421,7 @@ describe("dataset publication", () => {
           );
         }
         if (url.endsWith("/api/v1/publications/5/services")) {
-          return jsonResponse({
-            qualified_name: "ide:manzanas_ext",
-            wms_url: "http://203.0.113.20:8080/geoserver/ide/wms?service=WMS&request=GetCapabilities",
-            wfs_url: "http://203.0.113.20:8080/geoserver/ide/wfs?service=WFS&request=GetCapabilities",
-            wms_available: true,
-            wfs_available: true,
-          });
+          return jsonResponse(services({ qualified_name: "ide:manzanas_ext" }));
         }
         throw new Error(`${init?.method ?? "GET"} ${url}`);
       },
@@ -379,7 +443,7 @@ describe("dataset publication", () => {
     expect(await screen.findByText(messages.publicationLinkedNotice)).toBeInTheDocument();
     expect(screen.getByText(messages.publicationLinked)).toBeInTheDocument();
     expect(screen.getByText("ide:manzanas_ext")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: messages.openWms })).toBeInTheDocument();
+    expect(screen.getAllByRole("link", { name: messages.openService }).length).toBeGreaterThan(0);
     const created = fetchMock.mock.calls.find(
       (call) =>
         String(call[0]).endsWith("/api/v1/publications/link") &&
@@ -396,5 +460,185 @@ describe("dataset publication", () => {
       layer_name: "manzanas_ext",
     });
     expect(new Headers((created[1] as RequestInit).headers).get("X-CSRF-Token")).toBe("csrf-test-value");
+  });
+
+  it("lists publications, verifies them and unpublishes an IDE layer", async () => {
+    let published = true;
+    const fetchMock = installFetch({
+      permissions: ["publications:manage", "geoserver:manage", "datasets:manage"],
+      handler: (url, init) => {
+        if (url.includes("/api/v1/geoserver/instances")) {
+          return jsonResponse({
+            items: [
+              {
+                id: 2,
+                name: "principal",
+                base_url: "http://203.0.113.20:8080/geoserver",
+                username: "admin",
+                is_active: true,
+                availability_status: "AVAILABLE",
+                last_checked_at: null,
+                created_at: "2026-12-20T12:00:00Z",
+                updated_at: "2026-12-20T12:00:00Z",
+              },
+            ],
+            limit: 100,
+            offset: 0,
+            total: 1,
+          });
+        }
+        if (url.includes("/api/v1/publications?") && (init?.method ?? "GET") === "GET") {
+          const filtered = url.includes("q=subte");
+          return jsonResponse({
+            items: published && !filtered
+              ? [publication({ dataset_code: "manzanas_caba", dataset_name: "Manzanas de CABA", geoserver_name: "principal" })]
+              : [],
+            limit: 50,
+            offset: 0,
+            total: published && !filtered ? 1 : 0,
+          });
+        }
+        if (url.endsWith("/api/v1/publications/5/verify") && init?.method === "POST") {
+          return jsonResponse(publication({ dataset_code: "manzanas_caba", geoserver_name: "principal" }));
+        }
+        if (url.endsWith("/api/v1/publications/5/unpublish") && init?.method === "POST") {
+          published = false;
+          return new Response(null, { status: 204 });
+        }
+        throw new Error(`${init?.method ?? "GET"} ${url}`);
+      },
+    });
+    const user = userEvent.setup();
+    renderAt("/admin/publicaciones");
+    expect(await screen.findByRole("heading", { name: messages.publicationsTitle })).toBeInTheDocument();
+    expect(await screen.findByText("ide:manzanas_caba")).toBeInTheDocument();
+    expect(screen.getByText(messages.publicationCreated)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: messages.unlinkLayer })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: messages.verifyPublication }));
+    expect(await screen.findByText(messages.publicationVerified)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: messages.unpublishLayer }));
+    const dialog = screen.getByRole("alertdialog", { name: messages.unpublishLayerTitle });
+    await user.click(within(dialog).getByRole("button", { name: messages.unpublishLayer }));
+    expect(await screen.findByText(messages.publicationUnpublished)).toBeInTheDocument();
+    expect(await screen.findByText(messages.publicationsEmpty)).toBeInTheDocument();
+    await user.type(screen.getByLabelText(messages.publicationSearch), "subte");
+    await user.click(screen.getByRole("button", { name: messages.applyFilters }));
+    expect(fetchMock.mock.calls.some((call) => String(call[0]).includes("q=subte"))).toBe(true);
+    const removed = fetchMock.mock.calls.find(
+      (call) =>
+        String(call[0]).endsWith("/api/v1/publications/5/unpublish") &&
+        (call[1] as RequestInit | undefined)?.method === "POST",
+    );
+    if (!removed) {
+      throw new Error("missing unpublish");
+    }
+    expect(new Headers((removed[1] as RequestInit).headers).get("X-CSRF-Token")).toBe("csrf-test-value");
+  });
+
+  it("unlinks a linked layer and hides the page without permission", async () => {
+    let linked = true;
+    installFetch({
+      permissions: ["publications:manage"],
+      handler: (url, init) => {
+        if (url.includes("/api/v1/publications?")) {
+          return jsonResponse({
+            items: linked
+              ? [
+                  publication({
+                    dataset_code: "subte",
+                    geoserver_name: "principal",
+                    layer_name: "vc_subte_red",
+                    layer_managed: false,
+                    datastore_managed: false,
+                  }),
+                ]
+              : [],
+            limit: 50,
+            offset: 0,
+            total: linked ? 1 : 0,
+          });
+        }
+        if (url.endsWith("/api/v1/publications/5") && init?.method === "DELETE") {
+          linked = false;
+          return new Response(null, { status: 204 });
+        }
+        throw new Error(`${init?.method ?? "GET"} ${url}`);
+      },
+    });
+    const user = userEvent.setup();
+    const listed = renderAt("/admin/publicaciones");
+    expect(await screen.findByText("ide:vc_subte_red")).toBeInTheDocument();
+    expect(screen.getByText(messages.publicationLinked)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: messages.unpublishLayer })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: messages.unlinkLayer }));
+    await user.click(
+      within(screen.getByRole("alertdialog", { name: messages.unlinkLayerTitle })).getByRole("button", {
+        name: messages.unlinkLayer,
+      }),
+    );
+    expect(await screen.findByText(messages.publicationUnlinked)).toBeInTheDocument();
+    listed.unmount();
+
+    installFetch({
+      permissions: ["datasets:manage"],
+      handler: (url) => {
+        throw new Error(url);
+      },
+    });
+    renderAt("/admin/publicaciones");
+    expect(await screen.findByRole("heading", { name: messages.forbiddenTitle })).toBeInTheDocument();
+  });
+
+  it("shows unavailable OGC services without invented documentation links", async () => {
+    document.documentElement.setAttribute("data-theme", "dark");
+    installFetch({
+      permissions: ["datasets:manage", "publications:manage"],
+      handler: (url) => {
+        if (url.includes("/api/v1/datasets/resources")) {
+          return jsonResponse({ items: [], limit: 50, offset: 0, total: 0 });
+        }
+        if (url.endsWith("/api/v1/datasets/9")) {
+          return jsonResponse(dataset());
+        }
+        if (url.includes("/api/v1/publications?dataset_id=9")) {
+          return jsonResponse({ items: [publication()], limit: 50, offset: 0, total: 1 });
+        }
+        if (url.endsWith("/api/v1/publications/5/services")) {
+          return jsonResponse(
+            services({
+              items: [
+                {
+                  service: "WMS",
+                  status: "UNAUTHORIZED",
+                  capabilities_url:
+                    "http://203.0.113.20:8080/geoserver/ide/wms?service=WMS&request=GetCapabilities",
+                  api_url: null,
+                  collection_url: null,
+                  openapi_url: null,
+                  documentation_url: null,
+                },
+                {
+                  service: "OGC_API_FEATURES",
+                  status: "UNAVAILABLE",
+                  capabilities_url: null,
+                  api_url: null,
+                  collection_url: null,
+                  openapi_url: null,
+                  documentation_url: null,
+                },
+              ],
+            }),
+          );
+        }
+        throw new Error(url);
+      },
+    });
+    renderAt("/admin/datasets/9");
+    expect(await screen.findByText(messages.ogcUnauthorized)).toBeInTheDocument();
+    expect(screen.getByText(messages.ogcUnavailable)).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: messages.openOpenApi })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: messages.openCollection })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: messages.openApiDocumentation })).not.toBeInTheDocument();
+    document.documentElement.removeAttribute("data-theme");
   });
 });

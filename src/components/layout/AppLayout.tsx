@@ -6,6 +6,7 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   Rows3,
+  Map,
   Server,
   Shield,
   Table2,
@@ -85,6 +86,13 @@ const items: NavItem[] = [
     end: false,
     icon: Server,
     permissions: [PERMISSIONS.geoserverManage],
+  },
+  {
+    to: "/admin/publicaciones",
+    label: text("publications"),
+    end: false,
+    icon: Map,
+    permissions: [PERMISSIONS.publicationsManage],
   },
 ];
 

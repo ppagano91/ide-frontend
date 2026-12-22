@@ -77,6 +77,14 @@ const codes: Record<string, MessageKey> = {
   geoserver_unavailable: "publicationGeoserverUnavailable",
   publication_not_found: "publicationMissing",
   geoserver_not_found: "geoserverMissing",
+  datastore_missing: "publicationDatastoreMissing",
+  publication_inconsistent: "publicationInconsistent",
+  publication_managed: "publicationManaged",
+  publication_not_managed: "publicationNotManaged",
+  publication_identity_unconfirmed: "publicationIdentityUnconfirmed",
+  unpublish_incomplete: "publicationUnpublishIncomplete",
+  publication_exposed: "publicationExposed",
+  publication_status_invalid: "publicationStatusInvalid",
 };
 
 export function describePublicationError(error: ApiError): string {
