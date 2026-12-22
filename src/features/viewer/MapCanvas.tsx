@@ -6,25 +6,35 @@ import { mapLocale } from "./config.ts";
 import { addMapControls } from "./map-controls.ts";
 import { ensureMapWorker } from "./map-runtime.ts";
 import { preserveOverlayStyle } from "./overlay-style.ts";
+import {
+  publicationIdFromOverlay,
+  syncOverlays,
+  type MapOverlay,
+} from "./overlays.ts";
+import type { LayerRuntime } from "./LayerPanel.tsx";
 
 export function MapCanvas({
   styleUrl,
   center,
   zoom,
   layoutKey,
+  overlays,
   onReady,
   onError,
   onStyleStart,
   onStyleError,
+  onOverlayStatus,
 }: {
   styleUrl: string;
   center: [number, number];
   zoom: number;
   layoutKey: string;
+  overlays: readonly MapOverlay[];
   onReady: () => void;
   onError: () => void;
   onStyleStart: () => void;
   onStyleError: () => void;
+  onOverlayStatus: (publicationId: number, status: LayerRuntime) => void;
 }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<Map | null>(null);
@@ -40,17 +50,24 @@ export function MapCanvas({
   const onErrorRef = useRef(onError);
   const onStyleStartRef = useRef(onStyleStart);
   const onStyleErrorRef = useRef(onStyleError);
+  const overlaysRef = useRef(overlays);
+  const onOverlayStatusRef = useRef(onOverlayStatus);
 
   useEffect(() => {
     styleUrlRef.current = styleUrl;
   }, [styleUrl]);
 
   useEffect(() => {
+    overlaysRef.current = overlays;
+  }, [overlays]);
+
+  useEffect(() => {
     onReadyRef.current = onReady;
     onErrorRef.current = onError;
     onStyleStartRef.current = onStyleStart;
     onStyleErrorRef.current = onStyleError;
-  }, [onError, onReady, onStyleError, onStyleStart]);
+    onOverlayStatusRef.current = onOverlayStatus;
+  }, [onError, onOverlayStatus, onReady, onStyleError, onStyleStart]);
 
   useEffect(() => {
     const container = containerRef.current;
@@ -108,11 +125,15 @@ export function MapCanvas({
         map.off("error", handleSwapError);
         lastGoodStyleRef.current = nextStyle;
         appliedStyleRef.current = nextStyle;
+        syncOverlays(map, overlaysRef.current);
         onReadyRef.current();
         continueQueue();
       };
-      const handleSwapError = () => {
+      const handleSwapError = (event?: unknown) => {
         if (generation !== generationRef.current) {
+          return;
+        }
+        if (reportOverlayFailure(event, onOverlayStatusRef.current)) {
           return;
         }
         map.off("style.load", handleStyleLoad);
@@ -131,6 +152,7 @@ export function MapCanvas({
           }
           lastGoodStyleRef.current = previousStyle;
           appliedStyleRef.current = previousStyle;
+          syncOverlays(map, overlaysRef.current);
           onReadyRef.current();
           continueQueue();
         });
@@ -145,6 +167,7 @@ export function MapCanvas({
     const handleLoad = () => {
       startedRef.current = true;
       lastGoodStyleRef.current = appliedStyleRef.current;
+      syncOverlays(map, overlaysRef.current);
       onReadyRef.current();
       const queued = queuedStyleRef.current;
       queuedStyleRef.current = null;
@@ -152,13 +175,24 @@ export function MapCanvas({
         swapStyle(queued);
       }
     };
-    const handleError = () => {
+    const handleError = (event?: unknown) => {
+      if (reportOverlayFailure(event, onOverlayStatusRef.current)) {
+        return;
+      }
       if (!startedRef.current) {
         onErrorRef.current();
       }
     };
+    const handleSourceData = (event: { sourceId?: string; isSourceLoaded?: boolean }) => {
+      const publicationId = event.sourceId ? publicationIdFromOverlay(event.sourceId) : null;
+      if (publicationId === null || !event.isSourceLoaded) {
+        return;
+      }
+      onOverlayStatusRef.current(publicationId, "ready");
+    };
     map.on("load", handleLoad);
     map.on("error", handleError);
+    map.on("sourcedata", handleSourceData);
     const observer =
       typeof ResizeObserver === "function"
         ? new ResizeObserver(() => {
@@ -172,6 +206,7 @@ export function MapCanvas({
       observer?.disconnect();
       map.off("load", handleLoad);
       map.off("error", handleError);
+      map.off("sourcedata", handleSourceData);
       map.remove();
       mapRef.current = null;
     };
@@ -192,5 +227,34 @@ export function MapCanvas({
     mapRef.current?.resize();
   }, [layoutKey]);
 
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !startedRef.current || swappingRef.current) {
+      return;
+    }
+    syncOverlays(map, overlays);
+  }, [overlays]);
+
   return <div ref={containerRef} className="map-canvas" role="region" aria-label={text("viewerMap")} />;
+}
+
+function reportOverlayFailure(
+  event: unknown,
+  onOverlayStatus: (publicationId: number, status: LayerRuntime) => void,
+): boolean {
+  const sourceId = overlaySourceId(event);
+  const publicationId = sourceId ? publicationIdFromOverlay(sourceId) : null;
+  if (publicationId === null) {
+    return false;
+  }
+  onOverlayStatus(publicationId, "error");
+  return true;
+}
+
+function overlaySourceId(event: unknown): string | null {
+  if (!event || typeof event !== "object") {
+    return null;
+  }
+  const sourceId = (event as { sourceId?: unknown }).sourceId;
+  return typeof sourceId === "string" ? sourceId : null;
 }

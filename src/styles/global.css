@@ -1370,6 +1370,12 @@ tbody tr:last-child td {
   gap: 8px;
 }
 
+.layer-panel-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
 .layer-panel-bar h2 {
   margin: 0;
   font-size: 1rem;
@@ -1384,6 +1390,46 @@ tbody tr:last-child td {
   margin: 0;
   padding: 0;
   list-style: none;
+  display: grid;
+  gap: 8px;
+}
+
+.layer-item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px 8px;
+  align-items: center;
+}
+
+.layer-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.layer-toggle span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.layer-item-note,
+.layer-panel-error p {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.layer-spinner {
+  animation: layer-spin 0.8s linear infinite;
+}
+
+@keyframes layer-spin {
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 .viewer-map {
