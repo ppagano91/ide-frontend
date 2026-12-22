@@ -1,8 +1,10 @@
 export const themeKey = "ide-theme";
 export const sidebarKey = "ide-sidebar";
+export const basemapKey = "ide-basemap";
 
 export type ThemeChoice = "light" | "dark";
 export type SidebarChoice = "expanded" | "collapsed";
+export type BasemapChoice = "auto" | "streets" | "light" | "dark" | "satellite" | "topo";
 
 function read(key: string): string | null {
   try {
@@ -42,4 +44,23 @@ export function readSidebarChoice(): SidebarChoice | null {
 
 export function writeSidebarChoice(choice: SidebarChoice): void {
   write(sidebarKey, choice);
+}
+
+export function readBasemapChoice(): BasemapChoice | null {
+  const value = read(basemapKey);
+  if (
+    value === "auto" ||
+    value === "streets" ||
+    value === "light" ||
+    value === "dark" ||
+    value === "satellite" ||
+    value === "topo"
+  ) {
+    return value;
+  }
+  return null;
+}
+
+export function writeBasemapChoice(choice: BasemapChoice): void {
+  write(basemapKey, choice);
 }

@@ -1399,6 +1399,48 @@ tbody tr:last-child td {
   height: 100%;
 }
 
+.basemap-control {
+  position: absolute;
+  z-index: 2;
+  top: 148px;
+  right: 10px;
+}
+
+.basemap-menu {
+  position: absolute;
+  top: 0;
+  right: 48px;
+  display: grid;
+  gap: 4px;
+  min-width: 148px;
+  padding: 6px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  box-shadow: 0 8px 24px var(--shadow);
+}
+
+.basemap-option {
+  min-height: 36px;
+  padding: 6px 10px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+
+.basemap-option:hover,
+.basemap-option.is-selected {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.basemap-option.is-selected {
+  font-weight: 650;
+}
+
 .viewer-status {
   position: absolute;
   z-index: 2;
@@ -1477,5 +1519,15 @@ tbody tr:last-child td {
 
   .viewer .maplibregl-ctrl-bottom-left {
     bottom: 28px;
+  }
+
+  .basemap-control {
+    top: 148px;
+    right: 10px;
+  }
+
+  .basemap-menu {
+    right: 48px;
+    max-width: min(180px, calc(100vw - 72px));
   }
 }
