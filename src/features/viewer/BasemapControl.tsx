@@ -48,6 +48,7 @@ export function BasemapControl({
   return (
     <div className="basemap-control" ref={rootRef}>
       <IconButton
+        className="basemap-button"
         label={text("basemapControl")}
         aria-expanded={open}
         aria-controls={listId}

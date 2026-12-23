@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowUp, Scan, X } from "lucide-react";
+import { X } from "lucide-react";
 import { useEffect, useId, useRef } from "react";
 import { createPortal } from "react-dom";
 import { IconButton } from "../../components/IconButton.tsx";
@@ -8,24 +8,12 @@ import type { ViewerPublication } from "./api.ts";
 export function LayerOptions({
   layer,
   opacity,
-  canMoveUp,
-  canMoveDown,
-  extentMessage,
   onOpacity,
-  onMoveUp,
-  onMoveDown,
-  onZoom,
   onClose,
 }: {
   layer: ViewerPublication;
   opacity: number;
-  canMoveUp: boolean;
-  canMoveDown: boolean;
-  extentMessage: string | null;
   onOpacity: (value: number) => void;
-  onMoveUp: () => void;
-  onMoveDown: () => void;
-  onZoom: () => void;
   onClose: () => void;
 }) {
   const titleId = useId();
@@ -126,28 +114,6 @@ export function LayerOptions({
             />
             <span>{percent}%</span>
           </label>
-          <div className="layer-options-actions">
-            <IconButton
-              className="compact"
-              label={text("layerMoveUp")}
-              disabled={!canMoveUp}
-              onClick={onMoveUp}
-            >
-              <ArrowUp aria-hidden="true" size={16} />
-            </IconButton>
-            <IconButton
-              className="compact"
-              label={text("layerMoveDown")}
-              disabled={!canMoveDown}
-              onClick={onMoveDown}
-            >
-              <ArrowDown aria-hidden="true" size={16} />
-            </IconButton>
-            <IconButton className="compact" label={text("layerZoom")} onClick={onZoom}>
-              <Scan aria-hidden="true" size={16} />
-            </IconButton>
-          </div>
-          {extentMessage ? <p className="layer-item-note">{extentMessage}</p> : null}
         </div>
       </div>
     </div>,

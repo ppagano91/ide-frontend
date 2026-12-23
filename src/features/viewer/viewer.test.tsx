@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -11,6 +11,7 @@ import { OPENFREEMAP_DARK_URL, OPENFREEMAP_POSITRON_URL, availableBasemaps } fro
 import { initialMapView, resolveMapStyleUrl } from "./config.ts";
 import { geographicExtent, paddedExtent } from "./extent.ts";
 import { usableLegendUrl } from "./legend.ts";
+import { clearLegendJsonCache } from "./legend-load.ts";
 import { preserveOverlayStyle } from "./overlay-style.ts";
 import { wmsTileUrl } from "./wms.ts";
 
@@ -275,6 +276,7 @@ function installAnonymousSession(
     status?: number;
     body?: unknown;
     featureInfo?: (url: string, init?: RequestInit) => Response | Promise<Response>;
+    legendJson?: (url: string) => Response | Promise<Response> | null;
   } = { items: [] },
 ) {
   vi.stubGlobal(
@@ -283,6 +285,16 @@ function installAnonymousSession(
       const url = String(input);
       if (url.endsWith("/api/v1/auth/session")) {
         return jsonResponse({ authenticated: false });
+      }
+      if (url.includes("GetLegendGraphic") && url.toLowerCase().includes("application")) {
+        if (catalog.legendJson) {
+          const custom = catalog.legendJson(url);
+          if (custom) {
+            return custom;
+          }
+          return new Response("no json", { status: 500 });
+        }
+        return jsonResponse(defaultLegendJson(url));
       }
       if (url.includes("REQUEST=GetFeatureInfo")) {
         if (init?.signal?.aborted) {
@@ -317,6 +329,71 @@ function installAnonymousSession(
   );
 }
 
+function defaultLegendJson(url: string) {
+  if (url.includes("vc_subte_red") || url.includes("subte")) {
+    return {
+      Legend: [
+        {
+          layerName: "vc_subte_red",
+          rules: [
+            {
+              name: "rule1",
+              title: "Blue Line",
+              symbolizers: [{ Line: { stroke: "#0000FF", "stroke-width": 1 } }],
+            },
+          ],
+        },
+      ],
+    };
+  }
+  if (url.includes("arbolado")) {
+    return {
+      Legend: [
+        {
+          layerName: "arbolado_publico_caba",
+          rules: [
+            {
+              name: "rule1",
+              title: "Red Square Point",
+              symbolizers: [
+                {
+                  Point: {
+                    size: "6",
+                    graphics: [{ mark: "square", fill: "#FF0000", "fill-opacity": "1.0" }],
+                  },
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    };
+  }
+  return {
+    Legend: [
+      {
+        layerName: "manzanas_caba",
+        rules: [
+          {
+            name: "rule1",
+            title: "Gray Polygon with Black Outline",
+            symbolizers: [
+              {
+                Polygon: {
+                  stroke: "#000000",
+                  "stroke-width": "1",
+                  fill: "#AAAAAA",
+                  "fill-opacity": "1.0",
+                },
+              },
+            ],
+          },
+        ],
+      },
+    ],
+  };
+}
+
 function renderAt(path: string) {
   const router = createMemoryRouter(appRoutes, { initialEntries: [path] });
   return render(
@@ -331,6 +408,7 @@ function renderAt(path: string) {
 describe("public viewer", () => {
   beforeEach(() => {
     maps.length = 0;
+    clearLegendJsonCache();
     installAnonymousSession();
   });
 
@@ -346,6 +424,7 @@ describe("public viewer", () => {
     MapClass.failLoad = false;
     MapClass.deferStyle = false;
     MapClass.failStyles.clear();
+    clearLegendJsonCache();
     vi.unstubAllEnvs();
   });
 
@@ -713,9 +792,9 @@ describe("public viewer", () => {
     const dialog = screen.getByRole("dialog", { name: messages.layerOptions });
     expect(dialog).toHaveTextContent("Manzanas de CABA");
     expect(screen.getByRole("slider", { name: messages.layerOpacity })).toHaveValue("100");
+    expect(screen.queryByRole("button", { name: messages.layerMoveUp })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: messages.layerZoom })).not.toBeInTheDocument();
     expect(screen.queryByRole("img", { name: `${messages.layerLegend} Manzanas de CABA` })).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: messages.layerMoveUp })).toBeDisabled();
-    expect(screen.getByRole("button", { name: messages.layerMoveDown })).toBeDisabled();
     await user.click(screen.getByRole("button", { name: messages.closeLayerOptions }));
     expect(screen.queryByRole("dialog", { name: messages.layerOptions })).not.toBeInTheDocument();
     expect(optionsButton).toHaveFocus();
@@ -735,6 +814,7 @@ describe("public viewer", () => {
   });
 
   it("shows legends only for visible layers and handles a load error", async () => {
+    const legendRequests: string[] = [];
     installAnonymousSession({
       items: [
         publicLayer,
@@ -748,32 +828,46 @@ describe("public viewer", () => {
         },
         { ...publicLayer, id: 9, dataset_title: "Sin leyenda", legend_url: null },
       ],
+      legendJson: (url) => {
+        legendRequests.push(url);
+        return jsonResponse(defaultLegendJson(url));
+      },
     });
     const user = userEvent.setup();
     renderAt("/visor");
-    await user.click(await screen.findByRole("button", { name: messages.viewerLegends }));
-    expect(screen.getByText(messages.viewerLegendsEmpty)).toBeInTheDocument();
+    expect(await screen.findByRole("checkbox", { name: "Manzanas de CABA" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: messages.layerLegend })).not.toBeInTheDocument();
+    expect(legendRequests).toHaveLength(0);
     await user.click(screen.getByRole("checkbox", { name: "Manzanas de CABA" }));
     await user.click(screen.getByRole("checkbox", { name: "Subte" }));
     await user.click(screen.getByRole("checkbox", { name: "Sin leyenda" }));
-    const legends = screen.getByRole("complementary", { name: messages.viewerLegends });
-    expect(legends).not.toHaveTextContent(messages.viewerLegendsEmpty);
-    expect(screen.getByRole("img", { name: `${messages.layerLegend} Manzanas de CABA` })).toHaveAttribute(
-      "src",
-      expect.stringContaining("WIDTH=48"),
-    );
-    expect(screen.getByRole("img", { name: `${messages.layerLegend} Subte` })).toBeInTheDocument();
-    expect(legends).not.toHaveTextContent("Sin leyenda");
-    expect(screen.queryByRole("img", { name: `${messages.layerLegend} Sin leyenda` })).not.toBeInTheDocument();
-    await user.click(within(legends).getByRole("button", { name: "Manzanas de CABA" }));
-    expect(screen.queryByRole("img", { name: `${messages.layerLegend} Manzanas de CABA` })).not.toBeInTheDocument();
+    expect(screen.getAllByRole("button", { name: messages.layerLegend })).toHaveLength(2);
+    await user.click(screen.getAllByRole("button", { name: messages.layerLegend })[0]!);
+    expect(await screen.findByText("Gray Polygon with Black Outline")).toBeInTheDocument();
+    await user.click(screen.getAllByRole("button", { name: messages.layerLegend })[1]!);
+    expect(await screen.findByText("Blue Line")).toBeInTheDocument();
+    expect(screen.queryByText("Sin leyenda", { selector: ".layer-legend-rule span" })).not.toBeInTheDocument();
+    await user.click(screen.getAllByRole("button", { name: messages.layerLegend })[0]!);
+    expect(screen.queryByText("Gray Polygon with Black Outline")).not.toBeInTheDocument();
     expect(screen.getByRole("checkbox", { name: "Manzanas de CABA" })).toBeChecked();
-    fireEvent.error(screen.getByRole("img", { name: `${messages.layerLegend} Subte` }));
-    expect(await screen.findByText(messages.layerLegendError)).toBeInTheDocument();
+    expect(legendRequests.every((url) => url.includes("FORMAT=application%2Fjson"))).toBe(true);
     await user.click(screen.getByRole("checkbox", { name: "Subte" }));
-    expect(screen.queryByRole("img", { name: `${messages.layerLegend} Subte` })).not.toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: messages.closeLegendPanel }));
-    expect(screen.queryByRole("complementary", { name: messages.viewerLegends })).not.toBeInTheDocument();
+    expect(screen.queryByText("Blue Line")).not.toBeInTheDocument();
+  });
+
+  it("falls back to the PNG legend when JSON cannot be rendered", async () => {
+    installAnonymousSession({
+      items: [publicLayer],
+      legendJson: () => null,
+    });
+    const user = userEvent.setup();
+    renderAt("/visor");
+    await user.click(await screen.findByRole("checkbox", { name: "Manzanas de CABA" }));
+    await user.click(screen.getByRole("button", { name: messages.layerLegend }));
+    const image = await screen.findByRole("img", { name: `${messages.layerLegend} Manzanas de CABA` });
+    expect(image).toHaveAttribute("src", expect.stringContaining("WIDTH=48"));
+    fireEvent.error(image);
+    expect(await screen.findByText(messages.layerLegendError)).toBeInTheDocument();
   });
 
   it("applies opacity immediately and keeps it after a basemap change", async () => {
@@ -826,8 +920,7 @@ describe("public viewer", () => {
         "ide-overlay-publication-7",
       ]);
     });
-    const optionButtons = screen.getAllByRole("button", { name: messages.layerOptions });
-    await user.click(optionButtons[0]!);
+    await user.click(screen.getAllByRole("button", { name: messages.layerActions })[0]!);
     await user.click(screen.getByRole("button", { name: messages.layerMoveDown }));
     await vi.waitFor(() => {
       expect(maps[0]?.layers.map((layer) => layer.id)).toEqual([
@@ -873,8 +966,8 @@ describe("public viewer", () => {
     });
     const user = userEvent.setup();
     renderAt("/visor");
-    const optionButtons = await screen.findAllByRole("button", { name: messages.layerOptions });
-    await user.click(optionButtons[0]!);
+    await screen.findAllByRole("button", { name: messages.layerActions });
+    await user.click(screen.getAllByRole("button", { name: messages.layerActions })[0]!);
     await user.click(screen.getByRole("button", { name: messages.layerZoom }));
     expect(maps[0]?.fitBounds).toHaveBeenCalledWith(
       [
@@ -883,8 +976,7 @@ describe("public viewer", () => {
       ],
       expect.objectContaining({ maxZoom: 16 }),
     );
-    await user.click(screen.getByRole("button", { name: messages.closeLayerOptions }));
-    await user.click(optionButtons[1]!);
+    await user.click(screen.getAllByRole("button", { name: messages.layerActions })[1]!);
     await user.click(screen.getByRole("button", { name: messages.layerZoom }));
     expect(await screen.findByText(messages.layerExtentMissing)).toBeInTheDocument();
   });
@@ -901,7 +993,7 @@ describe("public viewer", () => {
     });
     const user = userEvent.setup();
     renderAt("/visor");
-    await user.click(await screen.findByRole("button", { name: messages.layerOptions }));
+    await user.click(await screen.findByRole("button", { name: messages.layerActions }));
     await user.click(screen.getByRole("button", { name: messages.layerZoom }));
     const call = maps[0]?.fitBounds.mock.calls[0];
     const bounds = call?.[0] as [[number, number], [number, number]];
@@ -934,8 +1026,9 @@ describe("public viewer", () => {
     fireEvent.change(screen.getByRole("slider", { name: messages.layerOpacity }), {
       target: { value: "55" },
     });
-    await user.click(screen.getByRole("button", { name: messages.layerMoveDown }));
     await user.click(screen.getByRole("button", { name: messages.closeLayerOptions }));
+    await user.click(screen.getAllByRole("button", { name: messages.layerActions })[0]!);
+    await user.click(screen.getByRole("button", { name: messages.layerMoveDown }));
     if (maps[0]) {
       maps[0].bearing = 0;
     }
