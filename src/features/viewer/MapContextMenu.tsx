@@ -1,8 +1,8 @@
-import { Copy, Info } from "lucide-react";
+import { Info } from "lucide-react";
 import { useEffect, useRef } from "react";
-import { IconButton } from "../../components/IconButton.tsx";
 import { text } from "../../i18n/messages.ts";
-import { formatCoordinate, type MapQuerySnapshot } from "./feature-info.ts";
+import { CoordinatesLine } from "./CoordinatesLine.tsx";
+import type { MapQuerySnapshot } from "./feature-info.ts";
 
 export function MapContextMenu({
   snapshot,
@@ -60,17 +60,7 @@ export function MapContextMenu({
       aria-label={text("viewerContextMenu")}
       style={{ left: snapshot.x + 8, top: snapshot.y + 8 }}
     >
-      <div className="map-context-coords">
-        <p>
-          {text("viewerLatitude")}: {formatCoordinate(snapshot.lat)}
-        </p>
-        <p>
-          {text("viewerLongitude")}: {formatCoordinate(snapshot.lng)}
-        </p>
-        <IconButton label={text("copyCoordinates")} onClick={onCopy}>
-          <Copy aria-hidden="true" size={16} />
-        </IconButton>
-      </div>
+      <CoordinatesLine lat={snapshot.lat} lng={snapshot.lng} onCopy={onCopy} />
       <button
         type="button"
         className="map-context-action"
@@ -78,7 +68,7 @@ export function MapContextMenu({
         disabled={!canQuery}
         onClick={onMoreInfo}
       >
-        <Info aria-hidden="true" size={16} />
+        <Info aria-hidden="true" size={14} />
         <span>{text("viewerMoreInfo")}</span>
       </button>
     </div>

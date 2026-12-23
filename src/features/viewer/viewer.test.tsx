@@ -681,13 +681,15 @@ describe("public viewer", () => {
     await vi.waitFor(() => {
       expect(maps).toHaveLength(1);
     });
-    maps[0]?.emit("contextmenu", contextEvent(120, 80, -58.445, -34.615));
+    maps[0]?.emit("contextmenu", contextEvent(120, 80, -58.4451234567, -34.6159876543));
     expect(await screen.findByRole("menu", { name: messages.viewerContextMenu })).toBeInTheDocument();
-    expect(screen.getByText(`${messages.viewerLatitude}: -34.615000`)).toBeInTheDocument();
-    expect(screen.getByText(`${messages.viewerLongitude}: -58.445000`)).toBeInTheDocument();
+    expect(screen.getByText("-34.615987, -58.445123")).toBeInTheDocument();
+    expect(screen.queryByText("Latitud")).not.toBeInTheDocument();
+    expect(screen.queryByText("Longitud")).not.toBeInTheDocument();
+    expect(screen.getByLabelText(`-34.615987, -58.445123. ${messages.coordinatesOrder}`)).toBeInTheDocument();
     expect(screen.getByRole("menuitem", { name: messages.viewerMoreInfo })).toBeDisabled();
     await user.click(screen.getByRole("button", { name: messages.copyCoordinates }));
-    expect(await navigator.clipboard.readText()).toBe("-34.615000, -58.445000");
+    expect(await navigator.clipboard.readText()).toBe("-34.6159876543, -58.4451234567");
     await user.keyboard("{Escape}");
     expect(screen.queryByRole("menu", { name: messages.viewerContextMenu })).not.toBeInTheDocument();
   });
@@ -740,11 +742,16 @@ describe("public viewer", () => {
     expect(requests).toEqual([]);
     await user.click(await screen.findByRole("menuitem", { name: messages.viewerMoreInfo }));
     expect(await screen.findByRole("heading", { name: messages.viewerMoreInfo })).toBeInTheDocument();
-    expect(await screen.findByRole("heading", { name: /Manzanas de CABA/ })).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: /Subte/ })).toBeInTheDocument();
+    expect(await screen.findByText("-34.61, -58.44")).toBeInTheDocument();
+    const panel = screen.getByRole("complementary", { name: messages.viewerMoreInfo });
+    expect(panel).toHaveTextContent("Manzanas de CABA");
+    expect(panel).not.toHaveTextContent("Subte");
+    expect(screen.getByText(`${messages.viewerEntity} 1 ${messages.viewerOf} 3`)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: messages.previousFeature })).toBeDisabled();
     expect(screen.getByText("nombre")).toBeInTheDocument();
     expect(screen.getByText("188")).toBeInTheDocument();
     expect(screen.queryByText("POINT(1 2)")).not.toBeInTheDocument();
+    expect(screen.queryByText("linea")).not.toBeInTheDocument();
     expect(requests).toHaveLength(2);
     expect(requests[0]).toContain("REQUEST=GetFeatureInfo");
     expect(requests[0]).toContain("VERSION=1.1.1");
@@ -757,6 +764,14 @@ describe("public viewer", () => {
     expect(requests[0]).toContain("FEATURE_COUNT=10");
     expect(requests[0]).toMatch(/BBOX=/);
     await user.click(screen.getByRole("button", { name: messages.nextFeature }));
+    expect(screen.getByText("023")).toBeInTheDocument();
+    expect(screen.getByText(`${messages.viewerEntity} 2 ${messages.viewerOf} 3`)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: messages.nextFeature }));
+    expect(panel).toHaveTextContent("Subte");
+    expect(screen.getByText("linea")).toBeInTheDocument();
+    expect(screen.getByText(`${messages.viewerEntity} 3 ${messages.viewerOf} 3`)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: messages.nextFeature })).toBeDisabled();
+    await user.click(screen.getByRole("button", { name: messages.previousFeature }));
     expect(screen.getByText("023")).toBeInTheDocument();
   });
 
@@ -789,7 +804,9 @@ describe("public viewer", () => {
     maps[0]?.emit("contextmenu", contextEvent(90, 70, -58.44, -34.61));
     await user.click(await screen.findByRole("menuitem", { name: messages.viewerMoreInfo }));
     expect(await screen.findByText("188")).toBeInTheDocument();
-    expect(screen.getByText(messages.viewerFeatureInfoError)).toBeInTheDocument();
+    expect(screen.getByRole("complementary", { name: messages.viewerMoreInfo })).toHaveTextContent(
+      messages.viewerFeatureInfoError,
+    );
     expect(screen.queryByText(messages.viewerMapError)).not.toBeInTheDocument();
   });
 
@@ -815,10 +832,10 @@ describe("public viewer", () => {
     renderAt("/visor");
     await user.click(await screen.findByRole("checkbox", { name: "Manzanas de CABA" }));
     maps[0]?.emit("contextmenu", contextEvent(40, 50, -58.4, -34.6));
-    expect(await screen.findByText(`${messages.viewerLatitude}: -34.600000`)).toBeInTheDocument();
+    expect(await screen.findByText("-34.6, -58.4")).toBeInTheDocument();
     maps[0]?.emit("contextmenu", contextEvent(80, 90, -58.41, -34.62));
-    expect(await screen.findByText(`${messages.viewerLatitude}: -34.620000`)).toBeInTheDocument();
-    expect(screen.queryByText(`${messages.viewerLatitude}: -34.600000`)).not.toBeInTheDocument();
+    expect(await screen.findByText("-34.62, -58.41")).toBeInTheDocument();
+    expect(screen.queryByText("-34.6, -58.4")).not.toBeInTheDocument();
     expect(screen.getByRole("menuitem", { name: messages.viewerMoreInfo })).toBeDisabled();
   });
 
@@ -912,6 +929,51 @@ describe("public viewer", () => {
     await user.click(screen.getByRole("checkbox", { name: "Manzanas de CABA" }));
     expect(signal?.aborted).toBe(true);
     expect(screen.queryByRole("heading", { name: messages.viewerMoreInfo })).not.toBeInTheDocument();
+  });
+
+  it("omits navigation for a single feature and resets to the first entity on a new query", async () => {
+    let query = 0;
+    installAnonymousSession({
+      items: [publicLayer],
+      featureInfo: () => {
+        query += 1;
+        if (query === 1) {
+          return jsonResponse({
+            type: "FeatureCollection",
+            features: [{ type: "Feature", properties: { nombre: "solo" } }],
+          });
+        }
+        return jsonResponse({
+          type: "FeatureCollection",
+          features: [
+            { type: "Feature", properties: { nombre: "primera" } },
+            { type: "Feature", properties: { nombre: "segunda" } },
+          ],
+        });
+      },
+    });
+    const user = userEvent.setup();
+    renderAt("/visor");
+    await user.click(await screen.findByRole("checkbox", { name: "Manzanas de CABA" }));
+    if (maps[0]) {
+      maps[0].bearing = 0;
+    }
+    maps[0]?.emit("contextmenu", contextEvent(70, 60, -58.44, -34.61));
+    await user.click(await screen.findByRole("menuitem", { name: messages.viewerMoreInfo }));
+    expect(await screen.findByText("solo")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: messages.nextFeature })).not.toBeInTheDocument();
+    expect(screen.queryByText(`${messages.viewerEntity} 1 ${messages.viewerOf} 1`)).not.toBeInTheDocument();
+    maps[0]?.emit("contextmenu", contextEvent(90, 80, -58.41, -34.62));
+    await user.click(await screen.findByRole("menuitem", { name: messages.viewerMoreInfo }));
+    expect(await screen.findByText("primera")).toBeInTheDocument();
+    expect(screen.getByText(`${messages.viewerEntity} 1 ${messages.viewerOf} 2`)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: messages.nextFeature }));
+    expect(screen.getByText("segunda")).toBeInTheDocument();
+    maps[0]?.emit("contextmenu", contextEvent(100, 90, -58.42, -34.63));
+    await user.click(await screen.findByRole("menuitem", { name: messages.viewerMoreInfo }));
+    expect(await screen.findByText("primera")).toBeInTheDocument();
+    expect(screen.getByText(`${messages.viewerEntity} 1 ${messages.viewerOf} 2`)).toBeInTheDocument();
+    expect(screen.queryByText("segunda")).not.toBeInTheDocument();
   });
 });
 

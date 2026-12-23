@@ -201,6 +201,42 @@ function isAbort(error: unknown): boolean {
   return (error instanceof DOMException || error instanceof Error) && error.name === "AbortError";
 }
 
-export function formatCoordinate(value: number): string {
-  return value.toFixed(6);
+export function formatCoordinateDisplay(value: number): string {
+  if (!Number.isFinite(value)) {
+    return "";
+  }
+  const raw = String(value);
+  const match = /^(-?\d+)(?:\.(\d+))?$/.exec(raw);
+  if (!match) {
+    return raw;
+  }
+  const decimals = match[2] ?? "";
+  if (decimals.length <= 6) {
+    return raw;
+  }
+  return `${match[1]}.${decimals.slice(0, 6)}`;
+}
+
+export function formatCoordinateCopy(lat: number, lng: number): string {
+  return `${String(lat)}, ${String(lng)}`;
+}
+
+export type IndexedFeature = {
+  publicationId: number;
+  datasetTitle: string;
+  feature: QueriedFeature;
+};
+
+export function flattenQueryResults(results: readonly LayerQueryResult[]): IndexedFeature[] {
+  const items: IndexedFeature[] = [];
+  for (const layer of results) {
+    for (const feature of layer.features) {
+      items.push({
+        publicationId: layer.publicationId,
+        datasetTitle: layer.datasetTitle,
+        feature,
+      });
+    }
+  }
+  return items;
 }

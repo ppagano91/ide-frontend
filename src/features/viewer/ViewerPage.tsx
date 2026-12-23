@@ -19,7 +19,7 @@ import { loadViewerLayers, type ViewerPublication } from "./api.ts";
 import {
   FeatureInfoError,
   featureInfoUrl,
-  formatCoordinate,
+  formatCoordinateCopy,
   INFO_FORMAT_JSON,
   queryFeatureInfo,
   viewIsQueryable,
@@ -54,7 +54,8 @@ export function ViewerPage() {
   const [infoState, setInfoState] = useState<"closed" | "loading" | "ready" | "error">("closed");
   const [infoMessage, setInfoMessage] = useState<string | null>(null);
   const [infoResults, setInfoResults] = useState<LayerQueryResult[]>([]);
-  const [featureIndex, setFeatureIndex] = useState<ReadonlyMap<number, number>>(() => new Map());
+  const [infoSnapshot, setInfoSnapshot] = useState<MapQuerySnapshot | null>(null);
+  const [featureIndex, setFeatureIndex] = useState(0);
   const queryAbortRef = useRef<AbortController | null>(null);
   const queryGenerationRef = useRef(0);
   const styleUrl = basemaps.length > 0 ? styleUrlForChoice(basemapChoice, theme.choice, basemaps) : null;
@@ -183,7 +184,8 @@ export function ViewerPage() {
     setInfoState("loading");
     setInfoMessage(null);
     setInfoResults([]);
-    setFeatureIndex(new Map());
+    setInfoSnapshot(snapshot);
+    setFeatureIndex(0);
     if (!viewIsQueryable(snapshot.bearing, snapshot.pitch)) {
       setInfoState("error");
       setInfoMessage(text("viewerFeatureInfoView"));
@@ -302,8 +304,7 @@ export function ViewerPage() {
             snapshot={menu}
             canQuery={queryableLayers.length > 0}
             onCopy={() => {
-              const value = `${formatCoordinate(menu.lat)}, ${formatCoordinate(menu.lng)}`;
-              void navigator.clipboard.writeText(value).catch(() => undefined);
+              void navigator.clipboard.writeText(formatCoordinateCopy(menu.lat, menu.lng)).catch(() => undefined);
             }}
             onMoreInfo={() => {
               const snapshot = menu;
@@ -318,13 +319,16 @@ export function ViewerPage() {
             state={infoState}
             results={infoResults}
             message={infoMessage}
+            snapshot={infoSnapshot}
             featureIndex={featureIndex}
-            onFeatureIndex={(publicationId, index) => {
-              setFeatureIndex((current) => {
-                const next = new Map(current);
-                next.set(publicationId, index);
-                return next;
-              });
+            onFeatureIndex={setFeatureIndex}
+            onCopy={() => {
+              if (!infoSnapshot) {
+                return;
+              }
+              void navigator.clipboard
+                .writeText(formatCoordinateCopy(infoSnapshot.lat, infoSnapshot.lng))
+                .catch(() => undefined);
             }}
             onClose={() => {
               cancelQuery();

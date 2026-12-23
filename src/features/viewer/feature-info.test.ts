@@ -1,8 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
   featureInfoUrl,
+  flattenQueryResults,
+  formatCoordinateCopy,
+  formatCoordinateDisplay,
   parseFeatureCollection,
   viewIsQueryable,
+  type LayerQueryResult,
   type MapQuerySnapshot,
 } from "./feature-info.ts";
 
@@ -59,5 +63,44 @@ describe("feature info", () => {
       }),
     );
     expect(features[0]?.attributes.map((item) => item.name)).toEqual(["nombre", "activo", "fecha_baja"]);
+  });
+
+  it("shows at most six decimals and copies the original coordinates", () => {
+    expect(formatCoordinateDisplay(-34.6159876543)).toBe("-34.615987");
+    expect(formatCoordinateDisplay(-34.615)).toBe("-34.615");
+    expect(formatCoordinateCopy(-34.6159876543, -58.4451234567)).toBe(
+      `${String(-34.6159876543)}, ${String(-58.4451234567)}`,
+    );
+  });
+
+  it("flattens features in catalog order and GeoServer order", () => {
+    const results: LayerQueryResult[] = [
+      {
+        publicationId: 7,
+        datasetTitle: "Manzanas de CABA",
+        error: null,
+        features: [
+          { id: null, attributes: [{ name: "nombre", value: "188" }] },
+          { id: null, attributes: [{ name: "nombre", value: "023" }] },
+        ],
+      },
+      {
+        publicationId: 8,
+        datasetTitle: "Subte",
+        error: "No se pudo consultar la información.",
+        features: [],
+      },
+      {
+        publicationId: 9,
+        datasetTitle: "Arbolado",
+        error: null,
+        features: [{ id: null, attributes: [{ name: "especie", value: "jacaranda" }] }],
+      },
+    ];
+    expect(flattenQueryResults(results).map((item) => item.feature.attributes[0]?.value)).toEqual([
+      "188",
+      "023",
+      "jacaranda",
+    ]);
   });
 });
