@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { text } from "../../i18n/messages.ts";
 import { useMediaQuery } from "../../preferences/media.ts";
 import {
@@ -16,8 +16,20 @@ import {
 } from "./basemaps.ts";
 import { initialMapView } from "./config.ts";
 import { loadViewerLayers, type ViewerPublication } from "./api.ts";
+import {
+  FeatureInfoError,
+  featureInfoUrl,
+  formatCoordinate,
+  INFO_FORMAT_JSON,
+  queryFeatureInfo,
+  viewIsQueryable,
+  type LayerQueryResult,
+  type MapQuerySnapshot,
+} from "./feature-info.ts";
+import { FeatureInfoPanel } from "./FeatureInfoPanel.tsx";
 import { LayerPanel, type LayerRuntime } from "./LayerPanel.tsx";
 import { MapCanvas } from "./MapCanvas.tsx";
+import { MapContextMenu } from "./MapContextMenu.tsx";
 import { overlayId, type MapOverlay } from "./overlays.ts";
 import { wmsTileUrl } from "./wms.ts";
 
@@ -38,6 +50,13 @@ export function ViewerPage() {
   const [layers, setLayers] = useState<ViewerPublication[]>([]);
   const [visibleIds, setVisibleIds] = useState<ReadonlySet<number>>(() => new Set());
   const [runtime, setRuntime] = useState<ReadonlyMap<number, LayerRuntime>>(() => new Map());
+  const [menu, setMenu] = useState<MapQuerySnapshot | null>(null);
+  const [infoState, setInfoState] = useState<"closed" | "loading" | "ready" | "error">("closed");
+  const [infoMessage, setInfoMessage] = useState<string | null>(null);
+  const [infoResults, setInfoResults] = useState<LayerQueryResult[]>([]);
+  const [featureIndex, setFeatureIndex] = useState<ReadonlyMap<number, number>>(() => new Map());
+  const queryAbortRef = useRef<AbortController | null>(null);
+  const queryGenerationRef = useRef(0);
   const styleUrl = basemaps.length > 0 ? styleUrlForChoice(basemapChoice, theme.choice, basemaps) : null;
 
   useEffect(() => {
@@ -80,6 +99,13 @@ export function ViewerPage() {
     return () => controller.abort();
   }, [catalogAttempt]);
 
+  useEffect(() => {
+    return () => {
+      queryGenerationRef.current += 1;
+      queryAbortRef.current?.abort();
+    };
+  }, []);
+
   const overlays = useMemo(() => {
     const items: MapOverlay[] = [];
     for (const layer of layers) {
@@ -95,6 +121,28 @@ export function ViewerPage() {
     return items;
   }, [layers, visibleIds]);
 
+  const queryableLayers = useMemo(
+    () =>
+      layers.filter(
+        (layer) =>
+          visibleIds.has(layer.id) &&
+          layer.crsSupported &&
+          layer.queryable &&
+          layer.infoFormats.includes(INFO_FORMAT_JSON),
+      ),
+    [layers, visibleIds],
+  );
+
+  const closeMenu = useCallback(() => {
+    setMenu(null);
+  }, []);
+
+  const cancelQuery = useCallback(() => {
+    queryGenerationRef.current += 1;
+    queryAbortRef.current?.abort();
+    queryAbortRef.current = null;
+  }, []);
+
   const handleReady = useCallback(() => {
     setMapState("ready");
   }, []);
@@ -104,6 +152,7 @@ export function ViewerPage() {
   const handleStyleStart = useCallback(() => {
     setStyleError(false);
     setMapState("loading");
+    setMenu(null);
   }, []);
   const handleStyleError = useCallback(() => {
     setStyleError(true);
@@ -118,6 +167,76 @@ export function ViewerPage() {
       return next;
     });
   }, []);
+  const handleQueryPoint = useCallback((snapshot: MapQuerySnapshot) => {
+    setMenu(snapshot);
+  }, []);
+  const handleMapInteract = useCallback(() => {
+    setMenu(null);
+  }, []);
+
+  async function runQuery(snapshot: MapQuerySnapshot, targets: readonly ViewerPublication[]) {
+    cancelQuery();
+    const generation = queryGenerationRef.current + 1;
+    queryGenerationRef.current = generation;
+    const controller = new AbortController();
+    queryAbortRef.current = controller;
+    setInfoState("loading");
+    setInfoMessage(null);
+    setInfoResults([]);
+    setFeatureIndex(new Map());
+    if (!viewIsQueryable(snapshot.bearing, snapshot.pitch)) {
+      setInfoState("error");
+      setInfoMessage(text("viewerFeatureInfoView"));
+      return;
+    }
+    if (targets.length === 0) {
+      setInfoState("error");
+      setInfoMessage(text("viewerMoreInfoDisabled"));
+      return;
+    }
+    const results = await Promise.all(
+      targets.map(async (layer) => {
+        const url = featureInfoUrl(layer.wmsUrl, layer.qualifiedName, snapshot);
+        if (!url) {
+          return {
+            publicationId: layer.id,
+            datasetTitle: layer.datasetTitle,
+            features: [],
+            error: text("viewerFeatureInfoError"),
+          } satisfies LayerQueryResult;
+        }
+        try {
+          const features = await queryFeatureInfo(url, controller.signal);
+          return {
+            publicationId: layer.id,
+            datasetTitle: layer.datasetTitle,
+            features,
+            error: null,
+          } satisfies LayerQueryResult;
+        } catch (error) {
+          if (isAbortError(error) || (error instanceof Error && error.name === "AbortError")) {
+            throw error;
+          }
+          return {
+            publicationId: layer.id,
+            datasetTitle: layer.datasetTitle,
+            features: [],
+            error: featureInfoMessage(error),
+          } satisfies LayerQueryResult;
+        }
+      }),
+    ).catch((error: unknown) => {
+      if (isAbortError(error) || (error instanceof Error && error.name === "AbortError")) {
+        return null;
+      }
+      throw error;
+    });
+    if (results === null || generation !== queryGenerationRef.current) {
+      return;
+    }
+    setInfoResults(results);
+    setInfoState("ready");
+  }
 
   return (
     <section className="viewer">
@@ -136,6 +255,10 @@ export function ViewerPage() {
           setCatalogAttempt((current) => current + 1);
         }}
         onVisibility={(id, visible) => {
+          cancelQuery();
+          if (infoState === "loading") {
+            setInfoState("closed");
+          }
           setVisibleIds((current) => {
             const next = new Set(current);
             if (visible) {
@@ -170,6 +293,43 @@ export function ViewerPage() {
             onStyleStart={handleStyleStart}
             onStyleError={handleStyleError}
             onOverlayStatus={handleOverlayStatus}
+            onQueryPoint={handleQueryPoint}
+            onMapInteract={handleMapInteract}
+          />
+        ) : null}
+        {menu ? (
+          <MapContextMenu
+            snapshot={menu}
+            canQuery={queryableLayers.length > 0}
+            onCopy={() => {
+              const value = `${formatCoordinate(menu.lat)}, ${formatCoordinate(menu.lng)}`;
+              void navigator.clipboard.writeText(value).catch(() => undefined);
+            }}
+            onMoreInfo={() => {
+              const snapshot = menu;
+              setMenu(null);
+              void runQuery(snapshot, queryableLayers);
+            }}
+            onClose={closeMenu}
+          />
+        ) : null}
+        {infoState !== "closed" ? (
+          <FeatureInfoPanel
+            state={infoState}
+            results={infoResults}
+            message={infoMessage}
+            featureIndex={featureIndex}
+            onFeatureIndex={(publicationId, index) => {
+              setFeatureIndex((current) => {
+                const next = new Map(current);
+                next.set(publicationId, index);
+                return next;
+              });
+            }}
+            onClose={() => {
+              cancelQuery();
+              setInfoState("closed");
+            }}
           />
         ) : null}
         {styleUrl ? (
@@ -179,6 +339,7 @@ export function ViewerPage() {
             onChange={(choice) => {
               writeBasemapChoice(choice);
               setBasemapChoice(choice);
+              setMenu(null);
             }}
           />
         ) : null}
@@ -222,4 +383,11 @@ function catalogMessage(error: unknown): string {
     return text("viewerLayersNetworkError");
   }
   return text("viewerLayersError");
+}
+
+function featureInfoMessage(error: unknown): string {
+  if (error instanceof FeatureInfoError && error.kind === "network") {
+    return text("viewerFeatureInfoNetwork");
+  }
+  return text("viewerFeatureInfoError");
 }

@@ -1439,6 +1439,130 @@ tbody tr:last-child td {
   height: 100%;
 }
 
+.map-context-menu {
+  position: absolute;
+  z-index: 4;
+  display: grid;
+  gap: 6px;
+  min-width: 188px;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  box-shadow: 0 8px 24px var(--shadow);
+}
+
+.map-context-coords {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 2px 8px;
+  align-items: center;
+}
+
+.map-context-coords p {
+  grid-column: 1;
+  margin: 0;
+  font-size: 0.85rem;
+}
+
+.map-context-coords .icon-button {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+}
+
+.map-context-action {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text);
+  cursor: pointer;
+}
+
+.map-context-action:disabled {
+  color: var(--muted);
+  cursor: default;
+}
+
+.feature-info-panel {
+  position: absolute;
+  z-index: 3;
+  top: 12px;
+  right: 56px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: min(320px, calc(100% - 72px));
+  max-height: calc(100% - 24px);
+  padding: 10px;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  box-shadow: 0 8px 24px var(--shadow);
+}
+
+.feature-info-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.feature-info-bar h2,
+.feature-info-layer h3 {
+  margin: 0;
+  font-size: 0.95rem;
+}
+
+.feature-info-layer h3 {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.feature-info-layer h3 span,
+.feature-info-status {
+  color: var(--muted);
+  font-size: 0.85rem;
+  font-weight: 400;
+}
+
+.feature-info-status {
+  margin: 0;
+}
+
+.feature-info-nav {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.feature-info-attrs {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+}
+
+.feature-info-attrs div {
+  display: grid;
+  gap: 2px;
+}
+
+.feature-info-attrs dt {
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+.feature-info-attrs dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
 .map-canvas,
 .map-canvas .maplibregl-map {
   width: 100%;
@@ -1570,6 +1694,15 @@ tbody tr:last-child td {
   .basemap-control {
     top: 148px;
     right: 10px;
+  }
+
+  .feature-info-panel {
+    top: auto;
+    right: 8px;
+    bottom: 36px;
+    left: 8px;
+    width: auto;
+    max-height: 42%;
   }
 
   .basemap-menu {

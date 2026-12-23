@@ -14,6 +14,8 @@ export type ViewerPublication = {
   wmsUrl: string;
   crs: string;
   crsSupported: boolean;
+  queryable: boolean;
+  infoFormats: string[];
 };
 
 export async function loadViewerLayers(signal?: AbortSignal): Promise<ViewerPublication[]> {
@@ -45,7 +47,10 @@ function parsePublication(value: unknown): ViewerPublication {
     qualifiedName === null ||
     wmsUrl === null ||
     crs === null ||
-    typeof value.crs_supported !== "boolean"
+    typeof value.crs_supported !== "boolean" ||
+    typeof value.queryable !== "boolean" ||
+    !Array.isArray(value.info_formats) ||
+    value.info_formats.some((item) => typeof item !== "string")
   ) {
     throw invalidResponse();
   }
@@ -67,6 +72,8 @@ function parsePublication(value: unknown): ViewerPublication {
     wmsUrl,
     crs,
     crsSupported: value.crs_supported,
+    queryable: value.queryable,
+    infoFormats: value.info_formats.filter((item): item is string => typeof item === "string"),
   };
 }
 

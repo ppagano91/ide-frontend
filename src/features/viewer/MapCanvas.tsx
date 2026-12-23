@@ -12,6 +12,7 @@ import {
   type MapOverlay,
 } from "./overlays.ts";
 import type { LayerRuntime } from "./LayerPanel.tsx";
+import { lngLatToMercator, type MapQuerySnapshot } from "./feature-info.ts";
 
 export function MapCanvas({
   styleUrl,
@@ -24,6 +25,8 @@ export function MapCanvas({
   onStyleStart,
   onStyleError,
   onOverlayStatus,
+  onQueryPoint,
+  onMapInteract,
 }: {
   styleUrl: string;
   center: [number, number];
@@ -35,6 +38,8 @@ export function MapCanvas({
   onStyleStart: () => void;
   onStyleError: () => void;
   onOverlayStatus: (publicationId: number, status: LayerRuntime) => void;
+  onQueryPoint: (snapshot: MapQuerySnapshot) => void;
+  onMapInteract: () => void;
 }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<Map | null>(null);
@@ -52,6 +57,8 @@ export function MapCanvas({
   const onStyleErrorRef = useRef(onStyleError);
   const overlaysRef = useRef(overlays);
   const onOverlayStatusRef = useRef(onOverlayStatus);
+  const onQueryPointRef = useRef(onQueryPoint);
+  const onMapInteractRef = useRef(onMapInteract);
 
   useEffect(() => {
     styleUrlRef.current = styleUrl;
@@ -67,7 +74,9 @@ export function MapCanvas({
     onStyleStartRef.current = onStyleStart;
     onStyleErrorRef.current = onStyleError;
     onOverlayStatusRef.current = onOverlayStatus;
-  }, [onError, onOverlayStatus, onReady, onStyleError, onStyleStart]);
+    onQueryPointRef.current = onQueryPoint;
+    onMapInteractRef.current = onMapInteract;
+  }, [onError, onMapInteract, onOverlayStatus, onQueryPoint, onReady, onStyleError, onStyleStart]);
 
   useEffect(() => {
     const container = containerRef.current;
@@ -193,6 +202,102 @@ export function MapCanvas({
     map.on("load", handleLoad);
     map.on("error", handleError);
     map.on("sourcedata", handleSourceData);
+    const interactionEvents = ["dragstart", "zoomstart", "rotatestart", "pitchstart", "movestart"] as const;
+    const handleInteract = () => {
+      onMapInteractRef.current();
+    };
+    for (const event of interactionEvents) {
+      map.on(event, handleInteract);
+    }
+    let rightDown: { x: number; y: number } | null = null;
+    const handleContextMenu = (event: {
+      point?: { x: number; y: number };
+      lngLat?: { lng: number; lat: number };
+      originalEvent?: MouseEvent;
+      preventDefault?: () => void;
+    }) => {
+      event.preventDefault?.();
+      event.originalEvent?.preventDefault();
+      const point = event.point;
+      const lngLat = event.lngLat;
+      if (!point || !lngLat) {
+        return;
+      }
+      if (rightDown && Math.hypot(point.x - rightDown.x, point.y - rightDown.y) > 4) {
+        rightDown = null;
+        return;
+      }
+      rightDown = null;
+      const snapshot = snapshotFromMap(map, point, lngLat, event.originalEvent);
+      if (snapshot) {
+        onQueryPointRef.current(snapshot);
+      }
+    };
+    const handleMouseDown = (event: { originalEvent?: MouseEvent; point?: { x: number; y: number } }) => {
+      if (event.originalEvent?.button === 2 && event.point) {
+        rightDown = { x: event.point.x, y: event.point.y };
+      }
+    };
+    map.on("contextmenu", handleContextMenu);
+    map.on("mousedown", handleMouseDown);
+    const canvas = map.getCanvas();
+    const preventNativeMenu = (event: Event) => {
+      event.preventDefault();
+    };
+    canvas.addEventListener("contextmenu", preventNativeMenu);
+    let pressTimer: number | null = null;
+    let pressStart: { x: number; y: number; clientX: number; clientY: number } | null = null;
+    const clearPress = () => {
+      if (pressTimer !== null) {
+        window.clearTimeout(pressTimer);
+        pressTimer = null;
+      }
+      pressStart = null;
+    };
+    const handleTouchStart = (event: TouchEvent) => {
+      if (event.touches.length !== 1) {
+        clearPress();
+        return;
+      }
+      const touch = event.touches[0];
+      const rect = canvas.getBoundingClientRect();
+      pressStart = {
+        x: touch.clientX - rect.left,
+        y: touch.clientY - rect.top,
+        clientX: touch.clientX,
+        clientY: touch.clientY,
+      };
+      pressTimer = window.setTimeout(() => {
+        if (!pressStart) {
+          return;
+        }
+        const lngLat = map.unproject([pressStart.x, pressStart.y]);
+        const snapshot = snapshotFromMap(
+          map,
+          { x: pressStart.x, y: pressStart.y },
+          lngLat,
+          { clientX: pressStart.clientX, clientY: pressStart.clientY },
+        );
+        clearPress();
+        if (snapshot) {
+          onQueryPointRef.current(snapshot);
+        }
+      }, 550);
+    };
+    const handleTouchMove = (event: TouchEvent) => {
+      if (!pressStart || event.touches.length !== 1) {
+        clearPress();
+        return;
+      }
+      const touch = event.touches[0];
+      if (Math.hypot(touch.clientX - pressStart.clientX, touch.clientY - pressStart.clientY) > 10) {
+        clearPress();
+      }
+    };
+    canvas.addEventListener("touchstart", handleTouchStart, { passive: true });
+    canvas.addEventListener("touchmove", handleTouchMove, { passive: true });
+    canvas.addEventListener("touchend", clearPress);
+    canvas.addEventListener("touchcancel", clearPress);
     const observer =
       typeof ResizeObserver === "function"
         ? new ResizeObserver(() => {
@@ -207,6 +312,17 @@ export function MapCanvas({
       map.off("load", handleLoad);
       map.off("error", handleError);
       map.off("sourcedata", handleSourceData);
+      map.off("contextmenu", handleContextMenu);
+      map.off("mousedown", handleMouseDown);
+      for (const event of interactionEvents) {
+        map.off(event, handleInteract);
+      }
+      canvas.removeEventListener("contextmenu", preventNativeMenu);
+      canvas.removeEventListener("touchstart", handleTouchStart);
+      canvas.removeEventListener("touchmove", handleTouchMove);
+      canvas.removeEventListener("touchend", clearPress);
+      canvas.removeEventListener("touchcancel", clearPress);
+      clearPress();
       map.remove();
       mapRef.current = null;
     };
@@ -249,6 +365,43 @@ function reportOverlayFailure(
   }
   onOverlayStatus(publicationId, "error");
   return true;
+}
+
+function snapshotFromMap(
+  map: Map,
+  point: { x: number; y: number },
+  lngLat: { lng: number; lat: number },
+  origin?: { clientX?: number; clientY?: number },
+): MapQuerySnapshot | null {
+  const canvas = map.getCanvas();
+  const width = canvas.clientWidth;
+  const height = canvas.clientHeight;
+  if (width < 1 || height < 1) {
+    return null;
+  }
+  const bearing = map.getBearing();
+  const pitch = map.getPitch();
+  const corners = [
+    map.unproject([0, 0]),
+    map.unproject([width, 0]),
+    map.unproject([0, height]),
+    map.unproject([width, height]),
+  ].map((corner) => lngLatToMercator(corner.lng, corner.lat));
+  const xs = corners.map((corner) => corner[0]);
+  const ys = corners.map((corner) => corner[1]);
+  return {
+    lng: lngLat.lng,
+    lat: lngLat.lat,
+    x: point.x,
+    y: point.y,
+    width,
+    height,
+    bearing,
+    pitch,
+    bbox: [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)],
+    clientX: origin?.clientX ?? point.x,
+    clientY: origin?.clientY ?? point.y,
+  };
 }
 
 function overlaySourceId(event: unknown): string | null {

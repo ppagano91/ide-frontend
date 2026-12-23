@@ -39,6 +39,14 @@ type FakeMap = {
   getCenter: () => { lng: number; lat: number };
   getZoom: () => number;
   getBearing: () => number;
+  getPitch: () => number;
+  getCanvas: () => {
+    clientWidth: number;
+    clientHeight: number;
+    getBoundingClientRect: () => { left: number; top: number; width: number; height: number };
+    dispatch: (type: string, event: Event) => void;
+  };
+  unproject: (point: [number, number]) => { lng: number; lat: number };
   getSource: (id: string) => { type: string; tiles?: string[]; tileSize?: number } | undefined;
   getLayer: (id: string) => { id: string } | undefined;
 };
@@ -53,7 +61,9 @@ vi.mock("maplibre-gl", () => {
     center: [number, number];
     zoom: number;
     bearing = 12;
+    pitch = 0;
     sources: FakeMap["sources"] = {};
+    canvasListeners = new globalThis.Map<string, Set<(event: Event) => void>>();
     layers: FakeMap["layers"] = [];
     loaded = false;
     on = vi.fn((event: string, handler: (payload?: unknown) => void) => {
@@ -114,6 +124,32 @@ vi.mock("maplibre-gl", () => {
     }
     getBearing() {
       return this.bearing;
+    }
+    getPitch() {
+      return this.pitch;
+    }
+    getCanvas() {
+      return {
+        clientWidth: 800,
+        clientHeight: 600,
+        getBoundingClientRect: () => ({ left: 0, top: 0, width: 800, height: 600 }),
+        addEventListener: (type: string, handler: (event: Event) => void) => {
+          const current = this.canvasListeners.get(type) ?? new Set();
+          current.add(handler);
+          this.canvasListeners.set(type, current);
+        },
+        removeEventListener: (type: string, handler: (event: Event) => void) => {
+          this.canvasListeners.get(type)?.delete(handler);
+        },
+        dispatch: (type: string, event: Event) => {
+          for (const handler of this.canvasListeners.get(type) ?? []) {
+            handler(event);
+          }
+        },
+      };
+    }
+    unproject(point: [number, number]) {
+      return { lng: -58.4 + point[0] / 10000, lat: -34.6 - point[1] / 10000 };
     }
     isStyleLoaded() {
       return this.loaded;
@@ -200,17 +236,33 @@ const publicLayer = {
   wms_url: "http://127.0.0.1:8080/geoserver/ide/wms",
   crs: "EPSG:3857",
   crs_supported: true,
+  queryable: true,
+  info_formats: ["application/json"],
 };
 
 function installAnonymousSession(
-  catalog: { items?: unknown[]; status?: number; body?: unknown } = { items: [] },
+  catalog: {
+    items?: unknown[];
+    status?: number;
+    body?: unknown;
+    featureInfo?: (url: string, init?: RequestInit) => Response | Promise<Response>;
+  } = { items: [] },
 ) {
   vi.stubGlobal(
     "fetch",
-    vi.fn(async (input: RequestInfo | URL) => {
+    vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input);
       if (url.endsWith("/api/v1/auth/session")) {
         return jsonResponse({ authenticated: false });
+      }
+      if (url.includes("REQUEST=GetFeatureInfo")) {
+        if (init?.signal?.aborted) {
+          throw new DOMException("Aborted", "AbortError");
+        }
+        if (catalog.featureInfo) {
+          return catalog.featureInfo(url, init);
+        }
+        return jsonResponse({ type: "FeatureCollection", features: [] });
       }
       if (url.includes("/api/v1/viewer/layers")) {
         if (catalog.status && catalog.status >= 400) {
@@ -622,4 +674,260 @@ describe("public viewer", () => {
     expect(await screen.findByRole("checkbox", { name: "Manzanas de CABA" })).toBeChecked();
     expect(maps[0]?.layers.filter((layer) => layer.id === "ide-overlay-publication-7")).toHaveLength(1);
   });
+
+  it("opens the context menu on right click and copies latitude then longitude", async () => {
+    const user = userEvent.setup();
+    renderAt("/visor");
+    await vi.waitFor(() => {
+      expect(maps).toHaveLength(1);
+    });
+    maps[0]?.emit("contextmenu", contextEvent(120, 80, -58.445, -34.615));
+    expect(await screen.findByRole("menu", { name: messages.viewerContextMenu })).toBeInTheDocument();
+    expect(screen.getByText(`${messages.viewerLatitude}: -34.615000`)).toBeInTheDocument();
+    expect(screen.getByText(`${messages.viewerLongitude}: -58.445000`)).toBeInTheDocument();
+    expect(screen.getByRole("menuitem", { name: messages.viewerMoreInfo })).toBeDisabled();
+    await user.click(screen.getByRole("button", { name: messages.copyCoordinates }));
+    expect(await navigator.clipboard.readText()).toBe("-34.615000, -58.445000");
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("menu", { name: messages.viewerContextMenu })).not.toBeInTheDocument();
+  });
+
+  it("queries GetFeatureInfo only after Más información and groups features by layer", async () => {
+    const requests: string[] = [];
+    installAnonymousSession({
+      items: [
+        publicLayer,
+        { ...publicLayer, id: 8, dataset_title: "Subte", qualified_name: "ide:vc_subte_red" },
+      ],
+      featureInfo: (url) => {
+        requests.push(url);
+        if (url.includes("vc_subte_red")) {
+          return jsonResponse({
+            type: "FeatureCollection",
+            features: [
+              {
+                type: "Feature",
+                id: "subte.1",
+                geometry: { type: "Point", coordinates: [1, 2] },
+                properties: { linea: "A", activo: true, geom: "POINT(1 2)" },
+              },
+            ],
+          });
+        }
+        return jsonResponse({
+          type: "FeatureCollection",
+          features: [
+            {
+              type: "Feature",
+              properties: { nombre: "188", activo: true, fecha_baja: null },
+            },
+            {
+              type: "Feature",
+              properties: { nombre: "023", activo: false, fecha_baja: null },
+            },
+          ],
+        });
+      },
+    });
+    const user = userEvent.setup();
+    renderAt("/visor");
+    await user.click(await screen.findByRole("checkbox", { name: "Manzanas de CABA" }));
+    await user.click(screen.getByRole("checkbox", { name: "Subte" }));
+    if (maps[0]) {
+      maps[0].bearing = 0;
+    }
+    maps[0]?.emit("contextmenu", contextEvent(200, 140, -58.44, -34.61));
+    expect(requests).toEqual([]);
+    await user.click(await screen.findByRole("menuitem", { name: messages.viewerMoreInfo }));
+    expect(await screen.findByRole("heading", { name: messages.viewerMoreInfo })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: /Manzanas de CABA/ })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: /Subte/ })).toBeInTheDocument();
+    expect(screen.getByText("nombre")).toBeInTheDocument();
+    expect(screen.getByText("188")).toBeInTheDocument();
+    expect(screen.queryByText("POINT(1 2)")).not.toBeInTheDocument();
+    expect(requests).toHaveLength(2);
+    expect(requests[0]).toContain("REQUEST=GetFeatureInfo");
+    expect(requests[0]).toContain("VERSION=1.1.1");
+    expect(requests[0]).toContain("SRS=EPSG%3A3857");
+    expect(requests[0]).toContain("INFO_FORMAT=application%2Fjson");
+    expect(requests[0]).toContain("WIDTH=800");
+    expect(requests[0]).toContain("HEIGHT=600");
+    expect(requests[0]).toContain("X=200");
+    expect(requests[0]).toContain("Y=140");
+    expect(requests[0]).toContain("FEATURE_COUNT=10");
+    expect(requests[0]).toMatch(/BBOX=/);
+    await user.click(screen.getByRole("button", { name: messages.nextFeature }));
+    expect(screen.getByText("023")).toBeInTheDocument();
+  });
+
+  it("keeps other layer results when one GetFeatureInfo request fails", async () => {
+    installAnonymousSession({
+      items: [
+        publicLayer,
+        { ...publicLayer, id: 8, dataset_title: "Subte", qualified_name: "ide:vc_subte_red" },
+      ],
+      featureInfo: (url) => {
+        if (url.includes("vc_subte_red")) {
+          return new Response("<ServiceException>fail</ServiceException>", {
+            status: 200,
+            headers: { "content-type": "application/xml" },
+          });
+        }
+        return jsonResponse({
+          type: "FeatureCollection",
+          features: [{ type: "Feature", properties: { nombre: "188" } }],
+        });
+      },
+    });
+    const user = userEvent.setup();
+    renderAt("/visor");
+    await user.click(await screen.findByRole("checkbox", { name: "Manzanas de CABA" }));
+    await user.click(screen.getByRole("checkbox", { name: "Subte" }));
+    if (maps[0]) {
+      maps[0].bearing = 0;
+    }
+    maps[0]?.emit("contextmenu", contextEvent(90, 70, -58.44, -34.61));
+    await user.click(await screen.findByRole("menuitem", { name: messages.viewerMoreInfo }));
+    expect(await screen.findByText("188")).toBeInTheDocument();
+    expect(screen.getByText(messages.viewerFeatureInfoError)).toBeInTheDocument();
+    expect(screen.queryByText(messages.viewerMapError)).not.toBeInTheDocument();
+  });
+
+  it("opens the same menu after a long press and ignores a moving press", async () => {
+    renderAt("/visor");
+    await vi.waitFor(() => {
+      expect(maps).toHaveLength(1);
+    });
+    const canvas = maps[0]?.getCanvas();
+    canvas?.dispatch("touchstart", touchEvent("touchstart", 60, 70));
+    canvas?.dispatch("touchmove", touchEvent("touchmove", 90, 110));
+    await new Promise((resolve) => window.setTimeout(resolve, 600));
+    expect(screen.queryByRole("menu", { name: messages.viewerContextMenu })).not.toBeInTheDocument();
+    canvas?.dispatch("touchstart", touchEvent("touchstart", 60, 70));
+    expect(await screen.findByRole("menu", { name: messages.viewerContextMenu })).toBeInTheDocument();
+  });
+
+  it("replaces the menu on a second right click and keeps Más información disabled for a non-queryable layer", async () => {
+    installAnonymousSession({
+      items: [{ ...publicLayer, queryable: false }],
+    });
+    const user = userEvent.setup();
+    renderAt("/visor");
+    await user.click(await screen.findByRole("checkbox", { name: "Manzanas de CABA" }));
+    maps[0]?.emit("contextmenu", contextEvent(40, 50, -58.4, -34.6));
+    expect(await screen.findByText(`${messages.viewerLatitude}: -34.600000`)).toBeInTheDocument();
+    maps[0]?.emit("contextmenu", contextEvent(80, 90, -58.41, -34.62));
+    expect(await screen.findByText(`${messages.viewerLatitude}: -34.620000`)).toBeInTheDocument();
+    expect(screen.queryByText(`${messages.viewerLatitude}: -34.600000`)).not.toBeInTheDocument();
+    expect(screen.getByRole("menuitem", { name: messages.viewerMoreInfo })).toBeDisabled();
+  });
+
+  it("shows an empty result and closes the menu when the basemap changes", async () => {
+    installAnonymousSession({ items: [publicLayer] });
+    const user = userEvent.setup();
+    renderAt("/visor");
+    await user.click(await screen.findByRole("checkbox", { name: "Manzanas de CABA" }));
+    if (maps[0]) {
+      maps[0].bearing = 0;
+    }
+    maps[0]?.emit("contextmenu", contextEvent(70, 60, -58.44, -34.61));
+    await user.click(screen.getByRole("button", { name: messages.basemapControl }));
+    expect(screen.queryByRole("menu", { name: messages.viewerContextMenu })).not.toBeInTheDocument();
+    maps[0]?.emit("contextmenu", contextEvent(70, 60, -58.44, -34.61));
+    await user.click(await screen.findByRole("menuitem", { name: messages.viewerMoreInfo }));
+    expect(await screen.findByText(messages.viewerFeatureInfoEmpty)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: messages.activateDark }));
+    expect(document.documentElement.dataset.theme).toBe("dark");
+    expect(screen.getByRole("heading", { name: messages.viewerMoreInfo })).toBeInTheDocument();
+  });
+
+  it("cancels a previous GetFeatureInfo when a newer query starts", async () => {
+    let firstSignal: AbortSignal | undefined;
+    let resolveFirst: ((value: Response) => void) | undefined;
+    const requests: string[] = [];
+    installAnonymousSession({
+      items: [publicLayer],
+      featureInfo: (url, init) => {
+        requests.push(url);
+        if (requests.length === 1) {
+          firstSignal = init?.signal ?? undefined;
+          return new Promise((resolve, reject) => {
+            resolveFirst = resolve;
+            init?.signal?.addEventListener("abort", () => {
+              reject(new DOMException("Aborted", "AbortError"));
+            });
+          });
+        }
+        return jsonResponse({
+          type: "FeatureCollection",
+          features: [{ type: "Feature", properties: { nombre: "nuevo" } }],
+        });
+      },
+    });
+    const user = userEvent.setup();
+    renderAt("/visor");
+    await user.click(await screen.findByRole("checkbox", { name: "Manzanas de CABA" }));
+    if (maps[0]) {
+      maps[0].bearing = 0;
+    }
+    maps[0]?.emit("contextmenu", contextEvent(40, 50, -58.4, -34.6));
+    await user.click(await screen.findByRole("menuitem", { name: messages.viewerMoreInfo }));
+    expect(await screen.findByText(messages.viewerFeatureInfoLoading)).toBeInTheDocument();
+    maps[0]?.emit("contextmenu", contextEvent(90, 80, -58.41, -34.62));
+    await user.click(await screen.findByRole("menuitem", { name: messages.viewerMoreInfo }));
+    expect(await screen.findByText("nuevo")).toBeInTheDocument();
+    expect(firstSignal?.aborted).toBe(true);
+    resolveFirst?.(
+      jsonResponse({
+        type: "FeatureCollection",
+        features: [{ type: "Feature", properties: { nombre: "viejo" } }],
+      }),
+    );
+    expect(screen.queryByText("viejo")).not.toBeInTheDocument();
+    expect(requests).toHaveLength(2);
+  });
+
+  it("cancels an in-flight query when a visible layer is turned off", async () => {
+    let signal: AbortSignal | undefined;
+    installAnonymousSession({
+      items: [publicLayer],
+      featureInfo: (_url, init) => {
+        signal = init?.signal ?? undefined;
+        return new Promise((_resolve, reject) => {
+          init?.signal?.addEventListener("abort", () => {
+            reject(new DOMException("Aborted", "AbortError"));
+          });
+        });
+      },
+    });
+    const user = userEvent.setup();
+    renderAt("/visor");
+    await user.click(await screen.findByRole("checkbox", { name: "Manzanas de CABA" }));
+    if (maps[0]) {
+      maps[0].bearing = 0;
+    }
+    maps[0]?.emit("contextmenu", contextEvent(55, 65, -58.4, -34.6));
+    await user.click(await screen.findByRole("menuitem", { name: messages.viewerMoreInfo }));
+    expect(await screen.findByText(messages.viewerFeatureInfoLoading)).toBeInTheDocument();
+    await user.click(screen.getByRole("checkbox", { name: "Manzanas de CABA" }));
+    expect(signal?.aborted).toBe(true);
+    expect(screen.queryByRole("heading", { name: messages.viewerMoreInfo })).not.toBeInTheDocument();
+  });
 });
+
+function contextEvent(x: number, y: number, lng: number, lat: number) {
+  return {
+    point: { x, y },
+    lngLat: { lng, lat },
+    originalEvent: { preventDefault() {}, clientX: x, clientY: y, button: 2 },
+    preventDefault() {},
+  };
+}
+
+function touchEvent(type: string, x: number, y: number) {
+  const event = new Event(type);
+  Object.defineProperty(event, "touches", {
+    value: [{ clientX: x, clientY: y }],
+  });
+  return event;
+}
