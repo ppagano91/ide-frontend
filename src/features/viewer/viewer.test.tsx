@@ -686,10 +686,20 @@ describe("public viewer", () => {
     expect(screen.getByText("-34.615987, -58.445123")).toBeInTheDocument();
     expect(screen.queryByText("Latitud")).not.toBeInTheDocument();
     expect(screen.queryByText("Longitud")).not.toBeInTheDocument();
-    expect(screen.getByLabelText(`-34.615987, -58.445123. ${messages.coordinatesOrder}`)).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", {
+        name: `${messages.copyCoordinates}. -34.615987, -58.445123. ${messages.coordinatesOrder}`,
+      }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: messages.copyCoordinates })).not.toBeInTheDocument();
     expect(screen.getByRole("menuitem", { name: messages.viewerMoreInfo })).toBeDisabled();
-    await user.click(screen.getByRole("button", { name: messages.copyCoordinates }));
+    await user.click(
+      screen.getByRole("button", {
+        name: `${messages.copyCoordinates}. -34.615987, -58.445123. ${messages.coordinatesOrder}`,
+      }),
+    );
     expect(await navigator.clipboard.readText()).toBe("-34.6159876543, -58.4451234567");
+    expect(await screen.findByText(messages.coordinatesCopied)).toBeInTheDocument();
     await user.keyboard("{Escape}");
     expect(screen.queryByRole("menu", { name: messages.viewerContextMenu })).not.toBeInTheDocument();
   });
@@ -744,6 +754,12 @@ describe("public viewer", () => {
     expect(await screen.findByRole("heading", { name: messages.viewerMoreInfo })).toBeInTheDocument();
     expect(await screen.findByText("-34.61, -58.44")).toBeInTheDocument();
     const panel = screen.getByRole("complementary", { name: messages.viewerMoreInfo });
+    await user.click(
+      screen.getByRole("button", {
+        name: `${messages.copyCoordinates}. -34.61, -58.44. ${messages.coordinatesOrder}`,
+      }),
+    );
+    expect(await navigator.clipboard.readText()).toBe("-34.61, -58.44");
     expect(panel).toHaveTextContent("Manzanas de CABA");
     expect(panel).not.toHaveTextContent("Subte");
     expect(screen.getByText(`${messages.viewerEntity} 1 ${messages.viewerOf} 3`)).toBeInTheDocument();

@@ -19,7 +19,6 @@ import { loadViewerLayers, type ViewerPublication } from "./api.ts";
 import {
   FeatureInfoError,
   featureInfoUrl,
-  formatCoordinateCopy,
   INFO_FORMAT_JSON,
   queryFeatureInfo,
   viewIsQueryable,
@@ -303,9 +302,6 @@ export function ViewerPage() {
           <MapContextMenu
             snapshot={menu}
             canQuery={queryableLayers.length > 0}
-            onCopy={() => {
-              void navigator.clipboard.writeText(formatCoordinateCopy(menu.lat, menu.lng)).catch(() => undefined);
-            }}
             onMoreInfo={() => {
               const snapshot = menu;
               setMenu(null);
@@ -322,14 +318,6 @@ export function ViewerPage() {
             snapshot={infoSnapshot}
             featureIndex={featureIndex}
             onFeatureIndex={setFeatureIndex}
-            onCopy={() => {
-              if (!infoSnapshot) {
-                return;
-              }
-              void navigator.clipboard
-                .writeText(formatCoordinateCopy(infoSnapshot.lat, infoSnapshot.lng))
-                .catch(() => undefined);
-            }}
             onClose={() => {
               cancelQuery();
               setInfoState("closed");

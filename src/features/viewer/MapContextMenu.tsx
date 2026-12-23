@@ -7,13 +7,11 @@ import type { MapQuerySnapshot } from "./feature-info.ts";
 export function MapContextMenu({
   snapshot,
   canQuery,
-  onCopy,
   onMoreInfo,
   onClose,
 }: {
   snapshot: MapQuerySnapshot;
   canQuery: boolean;
-  onCopy: () => void;
   onMoreInfo: () => void;
   onClose: () => void;
 }) {
@@ -60,7 +58,7 @@ export function MapContextMenu({
       aria-label={text("viewerContextMenu")}
       style={{ left: snapshot.x + 8, top: snapshot.y + 8 }}
     >
-      <CoordinatesLine lat={snapshot.lat} lng={snapshot.lng} onCopy={onCopy} />
+      <CoordinatesLine lat={snapshot.lat} lng={snapshot.lng} />
       <button
         type="button"
         className="map-context-action"

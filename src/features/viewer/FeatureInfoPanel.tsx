@@ -15,7 +15,6 @@ export function FeatureInfoPanel({
   snapshot,
   featureIndex,
   onFeatureIndex,
-  onCopy,
   onClose,
 }: {
   state: "loading" | "ready" | "error";
@@ -24,7 +23,6 @@ export function FeatureInfoPanel({
   snapshot: MapQuerySnapshot | null;
   featureIndex: number;
   onFeatureIndex: (index: number) => void;
-  onCopy: () => void;
   onClose: () => void;
 }) {
   const features = flattenQueryResults(results);
@@ -58,7 +56,7 @@ export function FeatureInfoPanel({
           <X aria-hidden="true" size={16} />
         </IconButton>
       </div>
-      {snapshot ? <CoordinatesLine lat={snapshot.lat} lng={snapshot.lng} onCopy={onCopy} /> : null}
+      {snapshot ? <CoordinatesLine lat={snapshot.lat} lng={snapshot.lng} /> : null}
       {state === "loading" ? (
         <p className="feature-info-status" role="status">
           {text("viewerFeatureInfoLoading")}
