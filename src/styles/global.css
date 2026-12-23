@@ -1428,28 +1428,44 @@ tbody tr:last-child td {
   font-size: 0.85rem;
 }
 
-.layer-options {
-  grid-column: 1 / -1;
-  display: grid;
-  gap: 8px;
-  padding: 4px 0 2px;
+.layer-options-modal {
+  width: min(100%, 360px);
 }
 
-.layer-options-row {
+.layer-options-header {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
   gap: 8px;
 }
 
+.layer-options-header h2,
+.layer-options-header p {
+  margin: 0;
+}
+
+.layer-options-header h2 {
+  font-size: 1rem;
+}
+
+.layer-options-header p {
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.layer-options {
+  display: grid;
+  gap: 12px;
+}
+
 .layer-opacity {
-  display: flex;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
   gap: 8px;
   min-width: 0;
-  flex: 1;
   color: var(--muted);
-  font-size: 0.8rem;
+  font-size: 0.85rem;
 }
 
 .layer-opacity input[type="range"] {
@@ -1461,7 +1477,75 @@ tbody tr:last-child td {
 .layer-options-actions {
   display: flex;
   align-items: center;
+  justify-content: flex-end;
   gap: 2px;
+}
+
+.legend-control {
+  position: absolute;
+  z-index: 3;
+  left: 12px;
+  bottom: 56px;
+}
+
+.legend-panel {
+  position: absolute;
+  left: 0;
+  bottom: 48px;
+  display: grid;
+  gap: 8px;
+  width: min(260px, calc(100vw - 48px));
+  max-height: min(46vh, 320px);
+  padding: 10px;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  box-shadow: 0 8px 24px var(--shadow);
+}
+
+.legend-panel-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.legend-panel-bar h2 {
+  margin: 0;
+  font-size: 0.95rem;
+}
+
+.legend-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 8px;
+}
+
+.legend-item {
+  display: grid;
+  gap: 6px;
+}
+
+.legend-toggle {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+
+.legend-toggle span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .layer-legend {
@@ -1795,6 +1879,22 @@ tbody tr:last-child td {
     left: 8px;
     width: auto;
     max-height: 42%;
+  }
+
+  .legend-control {
+    left: auto;
+    right: 10px;
+    bottom: 84px;
+  }
+
+  .legend-panel {
+    left: auto;
+    right: 0;
+    width: min(240px, calc(100vw - 28px));
+  }
+
+  .layer-options-modal {
+    width: min(100%, 340px);
   }
 
   .basemap-menu {

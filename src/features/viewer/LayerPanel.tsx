@@ -8,7 +8,6 @@ import {
 import { IconButton } from "../../components/IconButton.tsx";
 import { text } from "../../i18n/messages.ts";
 import type { ViewerPublication } from "./api.ts";
-import { LayerOptions } from "./LayerOptions.tsx";
 
 export type LayerRuntime = "idle" | "loading" | "ready" | "error";
 
@@ -19,16 +18,11 @@ export function LayerPanel({
   catalogError,
   visibleIds,
   runtime,
-  opacity,
   openLayerId,
-  extentMessage,
   onToggle,
   onRetry,
   onVisibility,
   onOpenLayer,
-  onOpacity,
-  onMove,
-  onZoom,
 }: {
   layers: readonly ViewerPublication[];
   open: boolean;
@@ -36,16 +30,11 @@ export function LayerPanel({
   catalogError: string | null;
   visibleIds: ReadonlySet<number>;
   runtime: ReadonlyMap<number, LayerRuntime>;
-  opacity: ReadonlyMap<number, number>;
   openLayerId: number | null;
-  extentMessage: string | null;
   onToggle: () => void;
   onRetry: () => void;
   onVisibility: (id: number, visible: boolean) => void;
-  onOpenLayer: (id: number | null) => void;
-  onOpacity: (id: number, value: number) => void;
-  onMove: (id: number, direction: "up" | "down") => void;
-  onZoom: (id: number) => void;
+  onOpenLayer: (id: number) => void;
 }) {
   return (
     <aside className={open ? "layer-panel" : "layer-panel is-collapsed"} aria-label={text("viewerLayers")}>
@@ -73,15 +62,10 @@ export function LayerPanel({
           catalogError={catalogError}
           visibleIds={visibleIds}
           runtime={runtime}
-          opacity={opacity}
           openLayerId={openLayerId}
-          extentMessage={extentMessage}
           onRetry={onRetry}
           onVisibility={onVisibility}
           onOpenLayer={onOpenLayer}
-          onOpacity={onOpacity}
-          onMove={onMove}
-          onZoom={onZoom}
         />
       ) : null}
     </aside>
@@ -94,30 +78,20 @@ function LayerPanelBody({
   catalogError,
   visibleIds,
   runtime,
-  opacity,
   openLayerId,
-  extentMessage,
   onRetry,
   onVisibility,
   onOpenLayer,
-  onOpacity,
-  onMove,
-  onZoom,
 }: {
   layers: readonly ViewerPublication[];
   catalogState: "loading" | "ready" | "error";
   catalogError: string | null;
   visibleIds: ReadonlySet<number>;
   runtime: ReadonlyMap<number, LayerRuntime>;
-  opacity: ReadonlyMap<number, number>;
   openLayerId: number | null;
-  extentMessage: string | null;
   onRetry: () => void;
   onVisibility: (id: number, visible: boolean) => void;
-  onOpenLayer: (id: number | null) => void;
-  onOpacity: (id: number, value: number) => void;
-  onMove: (id: number, direction: "up" | "down") => void;
-  onZoom: (id: number) => void;
+  onOpenLayer: (id: number) => void;
 }) {
   if (catalogState === "loading") {
     return (
@@ -141,7 +115,7 @@ function LayerPanelBody({
   }
   return (
     <ul className="layer-list">
-      {layers.map((layer, index) => {
+      {layers.map((layer) => {
         const state = runtime.get(layer.id) ?? "idle";
         const checked = visibleIds.has(layer.id);
         const optionsOpen = openLayerId === layer.id;
@@ -167,8 +141,9 @@ function LayerPanelBody({
               <IconButton
                 className={optionsOpen ? "compact is-selected" : "compact"}
                 label={text("layerOptions")}
+                aria-haspopup="dialog"
                 aria-expanded={optionsOpen}
-                onClick={() => onOpenLayer(optionsOpen ? null : layer.id)}
+                onClick={() => onOpenLayer(layer.id)}
               >
                 <SlidersHorizontal aria-hidden="true" size={16} />
               </IconButton>
@@ -177,19 +152,6 @@ function LayerPanelBody({
               <p className="layer-item-note">{text("viewerLayerCrs")}</p>
             ) : null}
             {state === "error" ? <p className="layer-item-note">{text("viewerLayerError")}</p> : null}
-            {optionsOpen ? (
-              <LayerOptions
-                layer={layer}
-                opacity={opacity.get(layer.id) ?? 1}
-                canMoveUp={index > 0}
-                canMoveDown={index < layers.length - 1}
-                extentMessage={extentMessage}
-                onOpacity={(value) => onOpacity(layer.id, value)}
-                onMoveUp={() => onMove(layer.id, "up")}
-                onMoveDown={() => onMove(layer.id, "down")}
-                onZoom={() => onZoom(layer.id)}
-              />
-            ) : null}
           </li>
         );
       })}

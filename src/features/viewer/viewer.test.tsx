@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -702,39 +702,78 @@ describe("public viewer", () => {
     expect(screen.getByRole("checkbox", { name: "Manzanas de CABA" })).toBeChecked();
   });
 
-  it("keeps layer tools hidden until the options button is opened", async () => {
+  it("opens the layer options modal and keeps tools out of the layer panel", async () => {
     installAnonymousSession({ items: [publicLayer] });
     const user = userEvent.setup();
     renderAt("/visor");
-    await screen.findByRole("checkbox", { name: "Manzanas de CABA" });
+    const optionsButton = await screen.findByRole("button", { name: messages.layerOptions });
     expect(screen.queryByRole("slider", { name: messages.layerOpacity })).not.toBeInTheDocument();
-    expect(screen.queryByRole("img", { name: `${messages.layerLegend} Manzanas de CABA` })).not.toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: messages.layerOptions }));
+    expect(screen.queryByRole("dialog", { name: messages.layerOptions })).not.toBeInTheDocument();
+    await user.click(optionsButton);
+    const dialog = screen.getByRole("dialog", { name: messages.layerOptions });
+    expect(dialog).toHaveTextContent("Manzanas de CABA");
     expect(screen.getByRole("slider", { name: messages.layerOpacity })).toHaveValue("100");
-    expect(screen.getByRole("img", { name: `${messages.layerLegend} Manzanas de CABA` })).toHaveAttribute(
-      "src",
-      expect.stringContaining("REQUEST=GetLegendGraphic"),
-    );
+    expect(screen.queryByRole("img", { name: `${messages.layerLegend} Manzanas de CABA` })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: messages.layerMoveUp })).toBeDisabled();
+    expect(screen.getByRole("button", { name: messages.layerMoveDown })).toBeDisabled();
+    await user.click(screen.getByRole("button", { name: messages.closeLayerOptions }));
+    expect(screen.queryByRole("dialog", { name: messages.layerOptions })).not.toBeInTheDocument();
+    expect(optionsButton).toHaveFocus();
+  });
+
+  it("closes the layer options modal with Escape and a backdrop click", async () => {
+    installAnonymousSession({ items: [publicLayer] });
+    const user = userEvent.setup();
+    renderAt("/visor");
+    await user.click(await screen.findByRole("button", { name: messages.layerOptions }));
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("dialog", { name: messages.layerOptions })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: messages.layerOptions }));
+    fireEvent.click(document.querySelector(".modal-backdrop")!);
+    expect(screen.queryByRole("dialog", { name: messages.layerOptions })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: messages.layerOptions })).toHaveFocus();
+  });
+
+  it("shows legends only for visible layers and handles a load error", async () => {
+    installAnonymousSession({
+      items: [
+        publicLayer,
+        {
+          ...publicLayer,
+          id: 8,
+          dataset_title: "Subte",
+          qualified_name: "ide:vc_subte_red",
+          legend_url:
+            "http://127.0.0.1:8080/geoserver/ide/wms?REQUEST=GetLegendGraphic&LAYER=ide%3Avc_subte_red",
+        },
+        { ...publicLayer, id: 9, dataset_title: "Sin leyenda", legend_url: null },
+      ],
+    });
+    const user = userEvent.setup();
+    renderAt("/visor");
+    await user.click(await screen.findByRole("button", { name: messages.viewerLegends }));
+    expect(screen.getByText(messages.viewerLegendsEmpty)).toBeInTheDocument();
+    await user.click(screen.getByRole("checkbox", { name: "Manzanas de CABA" }));
+    await user.click(screen.getByRole("checkbox", { name: "Subte" }));
+    await user.click(screen.getByRole("checkbox", { name: "Sin leyenda" }));
+    const legends = screen.getByRole("complementary", { name: messages.viewerLegends });
+    expect(legends).not.toHaveTextContent(messages.viewerLegendsEmpty);
     expect(screen.getByRole("img", { name: `${messages.layerLegend} Manzanas de CABA` })).toHaveAttribute(
       "src",
       expect.stringContaining("WIDTH=48"),
     );
-    expect(screen.getByRole("button", { name: messages.layerMoveUp })).toBeDisabled();
-    expect(screen.getByRole("button", { name: messages.layerMoveDown })).toBeDisabled();
-  });
-
-  it("shows a missing legend and a legend load error", async () => {
-    installAnonymousSession({
-      items: [{ ...publicLayer, legend_url: null }],
-    });
-    const user = userEvent.setup();
-    renderAt("/visor");
-    await user.click(await screen.findByRole("button", { name: messages.layerOptions }));
-    expect(screen.getByText(messages.layerLegendMissing)).toBeInTheDocument();
-    installAnonymousSession({ items: [publicLayer] });
-    await user.click(screen.getByRole("button", { name: messages.retryViewerLayers }));
-    fireEvent.error(await screen.findByRole("img", { name: `${messages.layerLegend} Manzanas de CABA` }));
+    expect(screen.getByRole("img", { name: `${messages.layerLegend} Subte` })).toBeInTheDocument();
+    expect(legends).not.toHaveTextContent("Sin leyenda");
+    expect(screen.queryByRole("img", { name: `${messages.layerLegend} Sin leyenda` })).not.toBeInTheDocument();
+    await user.click(within(legends).getByRole("button", { name: "Manzanas de CABA" }));
+    expect(screen.queryByRole("img", { name: `${messages.layerLegend} Manzanas de CABA` })).not.toBeInTheDocument();
+    expect(screen.getByRole("checkbox", { name: "Manzanas de CABA" })).toBeChecked();
+    fireEvent.error(screen.getByRole("img", { name: `${messages.layerLegend} Subte` }));
     expect(await screen.findByText(messages.layerLegendError)).toBeInTheDocument();
+    await user.click(screen.getByRole("checkbox", { name: "Subte" }));
+    expect(screen.queryByRole("img", { name: `${messages.layerLegend} Subte` })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: messages.closeLegendPanel }));
+    expect(screen.queryByRole("complementary", { name: messages.viewerLegends })).not.toBeInTheDocument();
   });
 
   it("applies opacity immediately and keeps it after a basemap change", async () => {
@@ -757,6 +796,9 @@ describe("public viewer", () => {
       expect(maps[0]?.setStyle).toHaveBeenCalled();
     });
     expect(maps[0]?.getPaintProperty("ide-overlay-publication-7", "raster-opacity")).toBe(0.4);
+    expect(screen.getByRole("slider", { name: messages.layerOpacity })).toHaveValue("40");
+    await user.click(screen.getByRole("button", { name: messages.closeLayerOptions }));
+    await user.click(screen.getByRole("button", { name: messages.layerOptions }));
     expect(screen.getByRole("slider", { name: messages.layerOpacity })).toHaveValue("40");
   });
 
@@ -841,6 +883,7 @@ describe("public viewer", () => {
       ],
       expect.objectContaining({ maxZoom: 16 }),
     );
+    await user.click(screen.getByRole("button", { name: messages.closeLayerOptions }));
     await user.click(optionButtons[1]!);
     await user.click(screen.getByRole("button", { name: messages.layerZoom }));
     expect(await screen.findByText(messages.layerExtentMissing)).toBeInTheDocument();
@@ -892,6 +935,7 @@ describe("public viewer", () => {
       target: { value: "55" },
     });
     await user.click(screen.getByRole("button", { name: messages.layerMoveDown }));
+    await user.click(screen.getByRole("button", { name: messages.closeLayerOptions }));
     if (maps[0]) {
       maps[0].bearing = 0;
     }

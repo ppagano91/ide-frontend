@@ -27,7 +27,9 @@ import {
   type MapQuerySnapshot,
 } from "./feature-info.ts";
 import { FeatureInfoPanel } from "./FeatureInfoPanel.tsx";
+import { LayerOptions } from "./LayerOptions.tsx";
 import { LayerPanel, type LayerRuntime } from "./LayerPanel.tsx";
+import { LegendPanel } from "./LegendPanel.tsx";
 import { MapCanvas, type MapFitTarget } from "./MapCanvas.tsx";
 import { MapContextMenu } from "./MapContextMenu.tsx";
 import { overlayId, type MapOverlay } from "./overlays.ts";
@@ -53,6 +55,7 @@ export function ViewerPage() {
   const [layerOrder, setLayerOrder] = useState<number[]>([]);
   const [opacity, setOpacity] = useState<ReadonlyMap<number, number>>(() => new Map());
   const [openLayerId, setOpenLayerId] = useState<number | null>(null);
+  const [legendOpen, setLegendOpen] = useState(false);
   const [extentMessage, setExtentMessage] = useState<string | null>(null);
   const [fitTarget, setFitTarget] = useState<MapFitTarget | null>(null);
   const fitTokenRef = useRef(0);
@@ -65,6 +68,13 @@ export function ViewerPage() {
   const queryAbortRef = useRef<AbortController | null>(null);
   const queryGenerationRef = useRef(0);
   const styleUrl = basemaps.length > 0 ? styleUrlForChoice(basemapChoice, theme.choice, basemaps) : null;
+
+  useEffect(() => {
+    if (narrow && panelOpen && legendOpen) {
+      // oxlint-disable-next-line react/set-state-in-effect
+      setLegendOpen(false);
+    }
+  }, [legendOpen, narrow, panelOpen]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -114,6 +124,7 @@ export function ViewerPage() {
         setRuntime(new Map());
         setOpacity(new Map());
         setOpenLayerId(null);
+        setLegendOpen(false);
         setExtentMessage(null);
         setCatalogError(catalogMessage(error));
         setCatalogState("error");
@@ -154,6 +165,19 @@ export function ViewerPage() {
     }
     return items;
   }, [opacity, orderedLayers, visibleIds]);
+
+  const legendLayers = useMemo(
+    () =>
+      orderedLayers.filter(
+        (layer) => visibleIds.has(layer.id) && layer.crsSupported && layer.legendUrl !== null,
+      ),
+    [orderedLayers, visibleIds],
+  );
+
+  const optionsLayer = orderedLayers.find((layer) => layer.id === openLayerId) ?? null;
+  const optionsIndex = optionsLayer
+    ? orderedLayers.findIndex((layer) => layer.id === optionsLayer.id)
+    : -1;
 
   const queryableLayers = useMemo(
     () =>
@@ -283,10 +307,16 @@ export function ViewerPage() {
         catalogError={catalogError}
         visibleIds={visibleIds}
         runtime={runtime}
-        opacity={opacity}
         openLayerId={openLayerId}
-        extentMessage={extentMessage}
-        onToggle={() => setPanelOpen((current) => !current)}
+        onToggle={() => {
+          setPanelOpen((current) => {
+            const next = !current;
+            if (narrow && next) {
+              setLegendOpen(false);
+            }
+            return next;
+          });
+        }}
         onRetry={() => {
           setCatalogState("loading");
           setCatalogError(null);
@@ -295,31 +325,6 @@ export function ViewerPage() {
         onOpenLayer={(id) => {
           setOpenLayerId(id);
           setExtentMessage(null);
-        }}
-        onOpacity={(id, value) => {
-          setOpacity((current) => {
-            const next = new Map(current);
-            next.set(id, Math.min(1, Math.max(0, value)));
-            return next;
-          });
-        }}
-        onMove={(id, direction) => {
-          setLayerOrder((current) => moveLayer(current, id, direction));
-        }}
-        onZoom={(id) => {
-          const layer = layers.find((item) => item.id === id);
-          const extent = layer ? geographicExtent(layer.extent, layer.extentCrs) : null;
-          if (!extent) {
-            setExtentMessage(text("layerExtentMissing"));
-            return;
-          }
-          setExtentMessage(null);
-          fitTokenRef.current += 1;
-          setFitTarget({
-            extent: paddedExtent(extent),
-            padding: fitPadding(narrow, panelOpen, infoState !== "closed"),
-            token: fitTokenRef.current,
-          });
         }}
         onVisibility={(id, visible) => {
           cancelQuery();
@@ -392,6 +397,21 @@ export function ViewerPage() {
           />
         ) : null}
         {styleUrl ? (
+          <LegendPanel
+            layers={legendLayers}
+            open={legendOpen}
+            onToggle={() => {
+              setLegendOpen((current) => {
+                const next = !current;
+                if (narrow && next) {
+                  setPanelOpen(false);
+                }
+                return next;
+              });
+            }}
+          />
+        ) : null}
+        {styleUrl ? (
           <BasemapControl
             choice={basemapChoice}
             options={basemaps}
@@ -430,6 +450,46 @@ export function ViewerPage() {
           </p>
         ) : null}
       </div>
+      {optionsLayer ? (
+        <LayerOptions
+          layer={optionsLayer}
+          opacity={opacity.get(optionsLayer.id) ?? 1}
+          canMoveUp={optionsIndex > 0}
+          canMoveDown={optionsIndex >= 0 && optionsIndex < orderedLayers.length - 1}
+          extentMessage={extentMessage}
+          onOpacity={(value) => {
+            setOpacity((current) => {
+              const next = new Map(current);
+              next.set(optionsLayer.id, Math.min(1, Math.max(0, value)));
+              return next;
+            });
+          }}
+          onMoveUp={() => {
+            setLayerOrder((current) => moveLayer(current, optionsLayer.id, "up"));
+          }}
+          onMoveDown={() => {
+            setLayerOrder((current) => moveLayer(current, optionsLayer.id, "down"));
+          }}
+          onZoom={() => {
+            const extent = geographicExtent(optionsLayer.extent, optionsLayer.extentCrs);
+            if (!extent) {
+              setExtentMessage(text("layerExtentMissing"));
+              return;
+            }
+            setExtentMessage(null);
+            fitTokenRef.current += 1;
+            setFitTarget({
+              extent: paddedExtent(extent),
+              padding: fitPadding(narrow, panelOpen, infoState !== "closed"),
+              token: fitTokenRef.current,
+            });
+          }}
+          onClose={() => {
+            setOpenLayerId(null);
+            setExtentMessage(null);
+          }}
+        />
+      ) : null}
     </section>
   );
 }
