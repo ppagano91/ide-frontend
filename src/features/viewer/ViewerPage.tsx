@@ -16,6 +16,7 @@ import {
 } from "./basemaps.ts";
 import { initialMapView } from "./config.ts";
 import { loadViewerLayers, type ViewerPublication } from "./api.ts";
+import { geographicExtent, paddedExtent } from "./extent.ts";
 import {
   FeatureInfoError,
   featureInfoUrl,
@@ -27,7 +28,7 @@ import {
 } from "./feature-info.ts";
 import { FeatureInfoPanel } from "./FeatureInfoPanel.tsx";
 import { LayerPanel, type LayerRuntime } from "./LayerPanel.tsx";
-import { MapCanvas } from "./MapCanvas.tsx";
+import { MapCanvas, type MapFitTarget } from "./MapCanvas.tsx";
 import { MapContextMenu } from "./MapContextMenu.tsx";
 import { overlayId, type MapOverlay } from "./overlays.ts";
 import { wmsTileUrl } from "./wms.ts";
@@ -49,6 +50,12 @@ export function ViewerPage() {
   const [layers, setLayers] = useState<ViewerPublication[]>([]);
   const [visibleIds, setVisibleIds] = useState<ReadonlySet<number>>(() => new Set());
   const [runtime, setRuntime] = useState<ReadonlyMap<number, LayerRuntime>>(() => new Map());
+  const [layerOrder, setLayerOrder] = useState<number[]>([]);
+  const [opacity, setOpacity] = useState<ReadonlyMap<number, number>>(() => new Map());
+  const [openLayerId, setOpenLayerId] = useState<number | null>(null);
+  const [extentMessage, setExtentMessage] = useState<string | null>(null);
+  const [fitTarget, setFitTarget] = useState<MapFitTarget | null>(null);
+  const fitTokenRef = useRef(0);
   const [menu, setMenu] = useState<MapQuerySnapshot | null>(null);
   const [infoState, setInfoState] = useState<"closed" | "loading" | "ready" | "error">("closed");
   const [infoMessage, setInfoMessage] = useState<string | null>(null);
@@ -64,6 +71,7 @@ export function ViewerPage() {
     loadViewerLayers(controller.signal)
       .then((items) => {
         setLayers(items);
+        setLayerOrder((current) => mergeLayerOrder(current, items));
         setVisibleIds((current) => {
           const next = new Set<number>();
           for (const item of items) {
@@ -83,6 +91,16 @@ export function ViewerPage() {
           }
           return next;
         });
+        setOpacity((current) => {
+          const next = new Map<number, number>();
+          for (const item of items) {
+            next.set(item.id, current.get(item.id) ?? 1);
+          }
+          return next;
+        });
+        setOpenLayerId((current) =>
+          current !== null && items.some((item) => item.id === current) ? current : null,
+        );
         setCatalogError(null);
         setCatalogState("ready");
       })
@@ -91,8 +109,12 @@ export function ViewerPage() {
           return;
         }
         setLayers([]);
+        setLayerOrder([]);
         setVisibleIds(new Set());
         setRuntime(new Map());
+        setOpacity(new Map());
+        setOpenLayerId(null);
+        setExtentMessage(null);
         setCatalogError(catalogMessage(error));
         setCatalogState("error");
       });
@@ -106,9 +128,17 @@ export function ViewerPage() {
     };
   }, []);
 
+  const orderedLayers = useMemo(() => {
+    const byId = new Map(layers.map((layer) => [layer.id, layer]));
+    return layerOrder.flatMap((id) => {
+      const layer = byId.get(id);
+      return layer ? [layer] : [];
+    });
+  }, [layerOrder, layers]);
+
   const overlays = useMemo(() => {
     const items: MapOverlay[] = [];
-    for (const layer of layers) {
+    for (const layer of [...orderedLayers].reverse()) {
       if (!visibleIds.has(layer.id) || !layer.crsSupported) {
         continue;
       }
@@ -116,21 +146,25 @@ export function ViewerPage() {
       if (!tiles) {
         continue;
       }
-      items.push({ id: overlayId(layer.id), tiles });
+      items.push({
+        id: overlayId(layer.id),
+        tiles,
+        opacity: opacity.get(layer.id) ?? 1,
+      });
     }
     return items;
-  }, [layers, visibleIds]);
+  }, [opacity, orderedLayers, visibleIds]);
 
   const queryableLayers = useMemo(
     () =>
-      layers.filter(
+      orderedLayers.filter(
         (layer) =>
           visibleIds.has(layer.id) &&
           layer.crsSupported &&
           layer.queryable &&
           layer.infoFormats.includes(INFO_FORMAT_JSON),
       ),
-    [layers, visibleIds],
+    [orderedLayers, visibleIds],
   );
 
   const closeMenu = useCallback(() => {
@@ -243,17 +277,49 @@ export function ViewerPage() {
     <section className="viewer">
       <h1 className="sr-only">{text("viewerTitle")}</h1>
       <LayerPanel
-        layers={layers}
+        layers={orderedLayers}
         open={panelOpen}
         catalogState={catalogState}
         catalogError={catalogError}
         visibleIds={visibleIds}
         runtime={runtime}
+        opacity={opacity}
+        openLayerId={openLayerId}
+        extentMessage={extentMessage}
         onToggle={() => setPanelOpen((current) => !current)}
         onRetry={() => {
           setCatalogState("loading");
           setCatalogError(null);
           setCatalogAttempt((current) => current + 1);
+        }}
+        onOpenLayer={(id) => {
+          setOpenLayerId(id);
+          setExtentMessage(null);
+        }}
+        onOpacity={(id, value) => {
+          setOpacity((current) => {
+            const next = new Map(current);
+            next.set(id, Math.min(1, Math.max(0, value)));
+            return next;
+          });
+        }}
+        onMove={(id, direction) => {
+          setLayerOrder((current) => moveLayer(current, id, direction));
+        }}
+        onZoom={(id) => {
+          const layer = layers.find((item) => item.id === id);
+          const extent = layer ? geographicExtent(layer.extent, layer.extentCrs) : null;
+          if (!extent) {
+            setExtentMessage(text("layerExtentMissing"));
+            return;
+          }
+          setExtentMessage(null);
+          fitTokenRef.current += 1;
+          setFitTarget({
+            extent: paddedExtent(extent),
+            padding: fitPadding(narrow, panelOpen, infoState !== "closed"),
+            token: fitTokenRef.current,
+          });
         }}
         onVisibility={(id, visible) => {
           cancelQuery();
@@ -289,6 +355,7 @@ export function ViewerPage() {
             zoom={initialMapView.zoom}
             layoutKey={panelOpen ? "open" : "closed"}
             overlays={overlays}
+            fitTarget={fitTarget}
             onReady={handleReady}
             onError={handleError}
             onStyleStart={handleStyleStart}
@@ -365,6 +432,47 @@ export function ViewerPage() {
       </div>
     </section>
   );
+}
+
+function mergeLayerOrder(current: readonly number[], items: readonly ViewerPublication[]): number[] {
+  const ids = items.map((item) => item.id);
+  if (current.length === 0) {
+    return ids;
+  }
+  const known = new Set(ids);
+  const kept = current.filter((id) => known.has(id));
+  const added = ids.filter((id) => !kept.includes(id));
+  return [...kept, ...added];
+}
+
+function moveLayer(order: readonly number[], id: number, direction: "up" | "down"): number[] {
+  const index = order.indexOf(id);
+  const target = direction === "up" ? index - 1 : index + 1;
+  if (index < 0 || target < 0 || target >= order.length) {
+    return [...order];
+  }
+  const next = [...order];
+  const current = next[index];
+  const swap = next[target];
+  if (current === undefined || swap === undefined) {
+    return next;
+  }
+  next[index] = swap;
+  next[target] = current;
+  return next;
+}
+
+function fitPadding(
+  narrow: boolean,
+  panelOpen: boolean,
+  infoOpen: boolean,
+): { top: number; right: number; bottom: number; left: number } {
+  return {
+    top: 48,
+    right: infoOpen ? 56 : 48,
+    bottom: 48,
+    left: narrow && panelOpen ? 56 : 48,
+  };
 }
 
 function catalogMessage(error: unknown): string {

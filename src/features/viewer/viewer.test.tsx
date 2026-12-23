@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -9,6 +9,8 @@ import { ThemeProvider } from "../../preferences/ThemeProvider.tsx";
 import { basemapKey } from "../../preferences/storage.ts";
 import { OPENFREEMAP_DARK_URL, OPENFREEMAP_POSITRON_URL, availableBasemaps } from "./basemaps.ts";
 import { initialMapView, resolveMapStyleUrl } from "./config.ts";
+import { geographicExtent, paddedExtent } from "./extent.ts";
+import { usableLegendUrl } from "./legend.ts";
 import { preserveOverlayStyle } from "./overlay-style.ts";
 import { wmsTileUrl } from "./wms.ts";
 
@@ -35,7 +37,9 @@ type FakeMap = {
   zoom: number;
   bearing: number;
   sources: Record<string, { type: string; tiles?: string[]; tileSize?: number }>;
-  layers: { id: string; type: string; source: string }[];
+  layers: { id: string; type: string; source: string; paint?: Record<string, number> }[];
+  paint: Record<string, Record<string, number>>;
+  fitBounds: ReturnType<typeof vi.fn>;
   getCenter: () => { lng: number; lat: number };
   getZoom: () => number;
   getBearing: () => number;
@@ -49,6 +53,7 @@ type FakeMap = {
   unproject: (point: [number, number]) => { lng: number; lat: number };
   getSource: (id: string) => { type: string; tiles?: string[]; tileSize?: number } | undefined;
   getLayer: (id: string) => { id: string } | undefined;
+  getPaintProperty: (id: string, name: string) => number | undefined;
 };
 
 vi.mock("maplibre-gl", () => {
@@ -65,6 +70,8 @@ vi.mock("maplibre-gl", () => {
     sources: FakeMap["sources"] = {};
     canvasListeners = new globalThis.Map<string, Set<(event: Event) => void>>();
     layers: FakeMap["layers"] = [];
+    paint: FakeMap["paint"] = {};
+    fitBounds = vi.fn();
     loaded = false;
     on = vi.fn((event: string, handler: (payload?: unknown) => void) => {
       this.handlers.set(event, handler);
@@ -86,8 +93,12 @@ vi.mock("maplibre-gl", () => {
       const overlaySources = Object.fromEntries(
         Object.entries(this.sources).filter(([id]) => id.startsWith("ide-overlay-")),
       );
+      const overlayPaint = Object.fromEntries(
+        Object.entries(this.paint).filter(([id]) => id.startsWith("ide-overlay-")),
+      );
       this.sources = overlaySources;
       this.layers = overlays;
+      this.paint = overlayPaint;
       this.options.style = style;
       this.styleCalls.push(style);
       if (Map.deferStyle) {
@@ -169,14 +180,28 @@ vi.mock("maplibre-gl", () => {
       }
       this.sources[id] = source;
     }
-    addLayer(layer: { id: string; type: string; source: string }) {
+    addLayer(layer: { id: string; type: string; source: string; paint?: Record<string, number> }) {
       if (this.layers.some((item) => item.id === layer.id)) {
         throw new Error("duplicate layer");
       }
       this.layers.push(layer);
+      this.paint[layer.id] = { ...(layer.paint ?? {}) };
+    }
+    setPaintProperty(id: string, name: string, value: number) {
+      const current = this.paint[id] ?? {};
+      current[name] = value;
+      this.paint[id] = current;
+      const layer = this.layers.find((item) => item.id === id);
+      if (layer) {
+        layer.paint = { ...(layer.paint ?? {}), [name]: value };
+      }
+    }
+    getPaintProperty(id: string, name: string) {
+      return this.paint[id]?.[name];
     }
     removeLayer(id: string) {
       this.layers = this.layers.filter((layer) => layer.id !== id);
+      delete this.paint[id];
     }
     removeSource(id: string) {
       delete this.sources[id];
@@ -238,6 +263,10 @@ const publicLayer = {
   crs_supported: true,
   queryable: true,
   info_formats: ["application/json"],
+  legend_url:
+    "http://127.0.0.1:8080/geoserver/ide/wms?REQUEST=GetLegendGraphic&VERSION=1.1.1&FORMAT=image%2Fpng&LAYER=ide%3Amanzanas_caba",
+  extent: [-58.53, -34.71, -58.33, -34.52],
+  extent_crs: "EPSG:4326",
 };
 
 function installAnonymousSession(
@@ -527,6 +556,45 @@ describe("public viewer", () => {
     expect(next.layers?.map((layer) => layer.id)).toEqual(["background", "ide-overlay-wms"]);
   });
 
+  it("accepts geographic and mercator extents and rejects invalid ones", () => {
+    expect(geographicExtent([-58.53, -34.71, -58.33, -34.52], "EPSG:4326")).toEqual({
+      west: -58.53,
+      south: -34.71,
+      east: -58.33,
+      north: -34.52,
+    });
+    const mercator = geographicExtent([-6515000, -4118000, -6493000, -4092000], "EPSG:3857");
+    expect(mercator?.west).toBeLessThan(-58);
+    expect(mercator?.east).toBeGreaterThan(mercator?.west ?? 0);
+    expect(geographicExtent([-58.53, -34.71, -58.33, -34.52], "EPSG:97433")).toBeNull();
+    expect(geographicExtent([-200, -34.71, -58.33, -34.52], "EPSG:4326")).toBeNull();
+    expect(geographicExtent(null, "EPSG:4326")).toBeNull();
+    const point = paddedExtent({ west: -58.44, south: -34.61, east: -58.44, north: -34.61 });
+    expect(point.east - point.west).toBeGreaterThan(0);
+    expect(point.north - point.south).toBeGreaterThan(0);
+  });
+
+  it("accepts a same-origin legend URL and rejects a foreign one", () => {
+    expect(
+      usableLegendUrl(
+        "http://127.0.0.1:8080/geoserver/ide/wms?REQUEST=GetLegendGraphic&LAYER=ide:manzanas_caba",
+        "http://127.0.0.1:8080/geoserver/ide/wms",
+      ),
+    ).toContain("GetLegendGraphic");
+    expect(
+      usableLegendUrl(
+        "http://127.0.0.1:8080/geoserver/ide/wms?REQUEST=GetLegendGraphic&WIDTH=20&HEIGHT=20&LAYER=manzanas_caba",
+        "http://127.0.0.1:8080/geoserver/ide/wms",
+      ),
+    ).toMatch(/WIDTH=48/);
+    expect(
+      usableLegendUrl(
+        "http://evil.example/legend.png",
+        "http://127.0.0.1:8080/geoserver/ide/wms",
+      ),
+    ).toBeNull();
+  });
+
   it("starts with the layer panel closed on a narrow viewport", async () => {
     vi.stubGlobal("matchMedia", (query: string) => ({
       matches: query.includes("max-width"),
@@ -632,6 +700,207 @@ describe("public viewer", () => {
     expect(maps[0]?.getSource("ide-overlay-publication-7")).toBeDefined();
     expect(maps[0]?.getLayer("ide-overlay-publication-7")).toBeDefined();
     expect(screen.getByRole("checkbox", { name: "Manzanas de CABA" })).toBeChecked();
+  });
+
+  it("keeps layer tools hidden until the options button is opened", async () => {
+    installAnonymousSession({ items: [publicLayer] });
+    const user = userEvent.setup();
+    renderAt("/visor");
+    await screen.findByRole("checkbox", { name: "Manzanas de CABA" });
+    expect(screen.queryByRole("slider", { name: messages.layerOpacity })).not.toBeInTheDocument();
+    expect(screen.queryByRole("img", { name: `${messages.layerLegend} Manzanas de CABA` })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: messages.layerOptions }));
+    expect(screen.getByRole("slider", { name: messages.layerOpacity })).toHaveValue("100");
+    expect(screen.getByRole("img", { name: `${messages.layerLegend} Manzanas de CABA` })).toHaveAttribute(
+      "src",
+      expect.stringContaining("REQUEST=GetLegendGraphic"),
+    );
+    expect(screen.getByRole("img", { name: `${messages.layerLegend} Manzanas de CABA` })).toHaveAttribute(
+      "src",
+      expect.stringContaining("WIDTH=48"),
+    );
+    expect(screen.getByRole("button", { name: messages.layerMoveUp })).toBeDisabled();
+    expect(screen.getByRole("button", { name: messages.layerMoveDown })).toBeDisabled();
+  });
+
+  it("shows a missing legend and a legend load error", async () => {
+    installAnonymousSession({
+      items: [{ ...publicLayer, legend_url: null }],
+    });
+    const user = userEvent.setup();
+    renderAt("/visor");
+    await user.click(await screen.findByRole("button", { name: messages.layerOptions }));
+    expect(screen.getByText(messages.layerLegendMissing)).toBeInTheDocument();
+    installAnonymousSession({ items: [publicLayer] });
+    await user.click(screen.getByRole("button", { name: messages.retryViewerLayers }));
+    fireEvent.error(await screen.findByRole("img", { name: `${messages.layerLegend} Manzanas de CABA` }));
+    expect(await screen.findByText(messages.layerLegendError)).toBeInTheDocument();
+  });
+
+  it("applies opacity immediately and keeps it after a basemap change", async () => {
+    installAnonymousSession({ items: [publicLayer] });
+    const user = userEvent.setup();
+    renderAt("/visor");
+    await user.click(await screen.findByRole("checkbox", { name: "Manzanas de CABA" }));
+    await vi.waitFor(() => {
+      expect(maps[0]?.getPaintProperty("ide-overlay-publication-7", "raster-opacity")).toBe(1);
+    });
+    await user.click(screen.getByRole("button", { name: messages.layerOptions }));
+    fireEvent.change(screen.getByRole("slider", { name: messages.layerOpacity }), {
+      target: { value: "40" },
+    });
+    await vi.waitFor(() => {
+      expect(maps[0]?.getPaintProperty("ide-overlay-publication-7", "raster-opacity")).toBe(0.4);
+    });
+    await user.click(screen.getByRole("button", { name: messages.activateDark }));
+    await vi.waitFor(() => {
+      expect(maps[0]?.setStyle).toHaveBeenCalled();
+    });
+    expect(maps[0]?.getPaintProperty("ide-overlay-publication-7", "raster-opacity")).toBe(0.4);
+    expect(screen.getByRole("slider", { name: messages.layerOpacity })).toHaveValue("40");
+  });
+
+  it("reorders layers on the map and keeps that order after toggling visibility", async () => {
+    installAnonymousSession({
+      items: [
+        publicLayer,
+        {
+          ...publicLayer,
+          id: 8,
+          dataset_title: "Subte",
+          qualified_name: "ide:vc_subte_red",
+          legend_url:
+            "http://127.0.0.1:8080/geoserver/ide/wms?REQUEST=GetLegendGraphic&LAYER=ide%3Avc_subte_red",
+        },
+      ],
+    });
+    const user = userEvent.setup();
+    renderAt("/visor");
+    await user.click(await screen.findByRole("checkbox", { name: "Manzanas de CABA" }));
+    await user.click(screen.getByRole("checkbox", { name: "Subte" }));
+    await vi.waitFor(() => {
+      expect(maps[0]?.layers.map((layer) => layer.id)).toEqual([
+        "ide-overlay-publication-8",
+        "ide-overlay-publication-7",
+      ]);
+    });
+    const optionButtons = screen.getAllByRole("button", { name: messages.layerOptions });
+    await user.click(optionButtons[0]!);
+    await user.click(screen.getByRole("button", { name: messages.layerMoveDown }));
+    await vi.waitFor(() => {
+      expect(maps[0]?.layers.map((layer) => layer.id)).toEqual([
+        "ide-overlay-publication-7",
+        "ide-overlay-publication-8",
+      ]);
+    });
+    expect(screen.getAllByRole("checkbox").map((item) => item.parentElement?.textContent)).toEqual([
+      "Subte",
+      "Manzanas de CABA",
+    ]);
+    await user.click(screen.getByRole("checkbox", { name: "Subte" }));
+    await user.click(screen.getByRole("checkbox", { name: "Subte" }));
+    await vi.waitFor(() => {
+      expect(maps[0]?.layers.map((layer) => layer.id)).toEqual([
+        "ide-overlay-publication-7",
+        "ide-overlay-publication-8",
+      ]);
+    });
+    await user.click(screen.getByRole("button", { name: messages.activateDark }));
+    await vi.waitFor(() => {
+      expect(maps[0]?.setStyle).toHaveBeenCalled();
+    });
+    expect(maps[0]?.layers.map((layer) => layer.id)).toEqual([
+      "ide-overlay-publication-7",
+      "ide-overlay-publication-8",
+    ]);
+  });
+
+  it("zooms to a valid layer extent and reports a missing extent", async () => {
+    installAnonymousSession({
+      items: [
+        publicLayer,
+        {
+          ...publicLayer,
+          id: 8,
+          dataset_title: "Subte",
+          qualified_name: "ide:vc_subte_red",
+          extent: null,
+          extent_crs: null,
+        },
+      ],
+    });
+    const user = userEvent.setup();
+    renderAt("/visor");
+    const optionButtons = await screen.findAllByRole("button", { name: messages.layerOptions });
+    await user.click(optionButtons[0]!);
+    await user.click(screen.getByRole("button", { name: messages.layerZoom }));
+    expect(maps[0]?.fitBounds).toHaveBeenCalledWith(
+      [
+        [-58.53, -34.71],
+        [-58.33, -34.52],
+      ],
+      expect.objectContaining({ maxZoom: 16 }),
+    );
+    await user.click(optionButtons[1]!);
+    await user.click(screen.getByRole("button", { name: messages.layerZoom }));
+    expect(await screen.findByText(messages.layerExtentMissing)).toBeInTheDocument();
+  });
+
+  it("transforms a mercator extent before fitting the map", async () => {
+    installAnonymousSession({
+      items: [
+        {
+          ...publicLayer,
+          extent: [-6515000, -4118000, -6493000, -4092000],
+          extent_crs: "EPSG:3857",
+        },
+      ],
+    });
+    const user = userEvent.setup();
+    renderAt("/visor");
+    await user.click(await screen.findByRole("button", { name: messages.layerOptions }));
+    await user.click(screen.getByRole("button", { name: messages.layerZoom }));
+    const call = maps[0]?.fitBounds.mock.calls[0];
+    const bounds = call?.[0] as [[number, number], [number, number]];
+    expect(bounds[0][0]).toBeLessThan(-58);
+    expect(bounds[0][1]).toBeLessThan(-34);
+    expect(bounds[1][0]).toBeGreaterThan(bounds[0][0]);
+    expect(bounds[1][1]).toBeGreaterThan(bounds[0][1]);
+  });
+
+  it("keeps GetFeatureInfo available after opacity and order changes", async () => {
+    const requests: string[] = [];
+    installAnonymousSession({
+      items: [
+        publicLayer,
+        { ...publicLayer, id: 8, dataset_title: "Subte", qualified_name: "ide:vc_subte_red" },
+      ],
+      featureInfo: (url) => {
+        requests.push(url);
+        return jsonResponse({
+          type: "FeatureCollection",
+          features: [{ type: "Feature", properties: { nombre: "ok" } }],
+        });
+      },
+    });
+    const user = userEvent.setup();
+    renderAt("/visor");
+    await user.click(await screen.findByRole("checkbox", { name: "Manzanas de CABA" }));
+    await user.click(screen.getByRole("checkbox", { name: "Subte" }));
+    await user.click(screen.getAllByRole("button", { name: messages.layerOptions })[0]!);
+    fireEvent.change(screen.getByRole("slider", { name: messages.layerOpacity }), {
+      target: { value: "55" },
+    });
+    await user.click(screen.getByRole("button", { name: messages.layerMoveDown }));
+    if (maps[0]) {
+      maps[0].bearing = 0;
+    }
+    maps[0]?.emit("contextmenu", contextEvent(120, 80, -58.44, -34.61));
+    await user.click(await screen.findByRole("menuitem", { name: messages.viewerMoreInfo }));
+    expect(await screen.findByText("ok")).toBeInTheDocument();
+    expect(requests).toHaveLength(2);
+    expect(requests[0]).toContain("ide%3Avc_subte_red");
+    expect(requests[1]).toContain("ide%3Amanzanas_caba");
   });
 
   it("shows a catalog error and retries without blocking the map", async () => {

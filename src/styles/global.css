@@ -1414,12 +1414,62 @@ tbody tr:last-child td {
   white-space: nowrap;
 }
 
+.layer-item-tools {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
 .layer-item-note,
 .layer-panel-error p {
   grid-column: 1 / -1;
   margin: 0;
   color: var(--muted);
   font-size: 0.85rem;
+}
+
+.layer-options {
+  grid-column: 1 / -1;
+  display: grid;
+  gap: 8px;
+  padding: 4px 0 2px;
+}
+
+.layer-options-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.layer-opacity {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex: 1;
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+.layer-opacity input[type="range"] {
+  width: 100%;
+  min-width: 0;
+  accent-color: var(--accent);
+}
+
+.layer-options-actions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.layer-legend {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  object-fit: contain;
+  image-rendering: auto;
 }
 
 .layer-spinner {

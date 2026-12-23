@@ -13,6 +13,13 @@ import {
 } from "./overlays.ts";
 import type { LayerRuntime } from "./LayerPanel.tsx";
 import { lngLatToMercator, type MapQuerySnapshot } from "./feature-info.ts";
+import type { GeographicExtent } from "./extent.ts";
+
+export type MapFitTarget = {
+  extent: GeographicExtent;
+  padding: { top: number; right: number; bottom: number; left: number };
+  token: number;
+};
 
 export function MapCanvas({
   styleUrl,
@@ -20,6 +27,7 @@ export function MapCanvas({
   zoom,
   layoutKey,
   overlays,
+  fitTarget,
   onReady,
   onError,
   onStyleStart,
@@ -33,6 +41,7 @@ export function MapCanvas({
   zoom: number;
   layoutKey: string;
   overlays: readonly MapOverlay[];
+  fitTarget: MapFitTarget | null;
   onReady: () => void;
   onError: () => void;
   onStyleStart: () => void;
@@ -56,6 +65,8 @@ export function MapCanvas({
   const onStyleStartRef = useRef(onStyleStart);
   const onStyleErrorRef = useRef(onStyleError);
   const overlaysRef = useRef(overlays);
+  const fitTargetRef = useRef(fitTarget);
+  const appliedFitRef = useRef(0);
   const onOverlayStatusRef = useRef(onOverlayStatus);
   const onQueryPointRef = useRef(onQueryPoint);
   const onMapInteractRef = useRef(onMapInteract);
@@ -67,6 +78,10 @@ export function MapCanvas({
   useEffect(() => {
     overlaysRef.current = overlays;
   }, [overlays]);
+
+  useEffect(() => {
+    fitTargetRef.current = fitTarget;
+  }, [fitTarget]);
 
   useEffect(() => {
     onReadyRef.current = onReady;
@@ -135,6 +150,7 @@ export function MapCanvas({
         lastGoodStyleRef.current = nextStyle;
         appliedStyleRef.current = nextStyle;
         syncOverlays(map, overlaysRef.current);
+        applyFit(map, fitTargetRef.current, appliedFitRef);
         onReadyRef.current();
         continueQueue();
       };
@@ -162,6 +178,7 @@ export function MapCanvas({
           lastGoodStyleRef.current = previousStyle;
           appliedStyleRef.current = previousStyle;
           syncOverlays(map, overlaysRef.current);
+          applyFit(map, fitTargetRef.current, appliedFitRef);
           onReadyRef.current();
           continueQueue();
         });
@@ -177,6 +194,7 @@ export function MapCanvas({
       startedRef.current = true;
       lastGoodStyleRef.current = appliedStyleRef.current;
       syncOverlays(map, overlaysRef.current);
+      applyFit(map, fitTargetRef.current, appliedFitRef);
       onReadyRef.current();
       const queued = queuedStyleRef.current;
       queuedStyleRef.current = null;
@@ -351,6 +369,14 @@ export function MapCanvas({
     syncOverlays(map, overlays);
   }, [overlays]);
 
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !startedRef.current || swappingRef.current) {
+      return;
+    }
+    applyFit(map, fitTarget, appliedFitRef);
+  }, [fitTarget]);
+
   return <div ref={containerRef} className="map-canvas" role="region" aria-label={text("viewerMap")} />;
 }
 
@@ -402,6 +428,28 @@ function snapshotFromMap(
     clientX: origin?.clientX ?? point.x,
     clientY: origin?.clientY ?? point.y,
   };
+}
+
+function applyFit(
+  map: Map,
+  target: MapFitTarget | null,
+  appliedFitRef: { current: number },
+): void {
+  if (!target || target.token === appliedFitRef.current) {
+    return;
+  }
+  appliedFitRef.current = target.token;
+  map.fitBounds(
+    [
+      [target.extent.west, target.extent.south],
+      [target.extent.east, target.extent.north],
+    ],
+    {
+      padding: target.padding,
+      maxZoom: 16,
+      duration: 600,
+    },
+  );
 }
 
 function overlaySourceId(event: unknown): string | null {

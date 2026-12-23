@@ -1,6 +1,7 @@
 import { apiRequest } from "../../services/api/client.ts";
 import { invalidResponse } from "../../services/api/errors.ts";
 import { isRecord } from "../../services/api/json.ts";
+import { usableLegendUrl } from "./legend.ts";
 import { usableWmsUrl } from "./wms.ts";
 
 export type ViewerPublication = {
@@ -16,6 +17,9 @@ export type ViewerPublication = {
   crsSupported: boolean;
   queryable: boolean;
   infoFormats: string[];
+  legendUrl: string | null;
+  extent: [number, number, number, number] | null;
+  extentCrs: string | null;
 };
 
 export async function loadViewerLayers(signal?: AbortSignal): Promise<ViewerPublication[]> {
@@ -54,6 +58,12 @@ function parsePublication(value: unknown): ViewerPublication {
   ) {
     throw invalidResponse();
   }
+  const legendUrl = parseLegendUrl(value.legend_url, wmsUrl);
+  const extent = parseExtent(value.extent);
+  const extentCrs = parseExtentCrs(value.extent_crs);
+  if (legendUrl === undefined || extent === undefined || extentCrs === undefined) {
+    throw invalidResponse();
+  }
   const description =
     value.description === null || value.description === undefined
       ? null
@@ -74,7 +84,46 @@ function parsePublication(value: unknown): ViewerPublication {
     crsSupported: value.crs_supported,
     queryable: value.queryable,
     infoFormats: value.info_formats.filter((item): item is string => typeof item === "string"),
+    legendUrl,
+    extent,
+    extentCrs,
   };
+}
+
+function parseLegendUrl(value: unknown, wmsUrl: string): string | null | undefined {
+  if (value === null || value === undefined) {
+    return null;
+  }
+  if (typeof value !== "string") {
+    return undefined;
+  }
+  return usableLegendUrl(value, wmsUrl);
+}
+
+function parseExtent(value: unknown): [number, number, number, number] | null | undefined {
+  if (value === null || value === undefined) {
+    return null;
+  }
+  if (!Array.isArray(value) || value.length !== 4 || value.some((item) => typeof item !== "number")) {
+    return undefined;
+  }
+  const [minx, miny, maxx, maxy] = value;
+  if (
+    typeof minx !== "number" ||
+    typeof miny !== "number" ||
+    typeof maxx !== "number" ||
+    typeof maxy !== "number"
+  ) {
+    return undefined;
+  }
+  return [minx, miny, maxx, maxy];
+}
+
+function parseExtentCrs(value: unknown): string | null | undefined {
+  if (value === null || value === undefined) {
+    return null;
+  }
+  return asText(value) ?? undefined;
 }
 
 function asPositiveInt(value: unknown): number | null {

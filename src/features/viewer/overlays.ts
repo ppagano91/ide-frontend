@@ -4,6 +4,7 @@ import { OVERLAY_PREFIX } from "./overlay-style.ts";
 export type MapOverlay = {
   id: string;
   tiles: string;
+  opacity: number;
 };
 
 export function overlayId(publicationId: number): string {
@@ -57,7 +58,11 @@ export function syncOverlays(map: Map, overlays: readonly MapOverlay[]): void {
         id: overlay.id,
         type: "raster",
         source: overlay.id,
+        paint: { "raster-opacity": overlay.opacity },
       });
+    }
+    if (map.getLayer(overlay.id)) {
+      map.setPaintProperty(overlay.id, "raster-opacity", overlay.opacity);
     }
   }
   for (const overlay of overlays) {
